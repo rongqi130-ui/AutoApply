@@ -10,6 +10,7 @@ on:
       - feature/a1-profile
       - feature/a2-scanner
       - feature/a3-fill
+      - feature/a4-ai
 
 permissions:
   contents: read
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/profile.test.mjs tests/matcher.test.mjs tests/ai.test.mjs
+      - run: node --test tests/profile.test.mjs tests/matcher.test.mjs tests/ai.test.mjs tests/dynamic.test.mjs
       - run: node --check extension/options.mjs
       - run: node --check extension/popup.js
       - run: node --check extension/scanner.mjs
@@ -46,4 +47,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts playwright@1.56.1
       - run: npx playwright install --with-deps chromium
-      - run: node --test tests/profile-browser.test.mjs tests/scanner-browser.test.mjs tests/fill-browser.test.mjs
+      - run: node --test tests/profile-browser.test.mjs tests/scanner-browser.test.mjs tests/fill-browser.test.mjs tests/dynamic-browser.test.mjs

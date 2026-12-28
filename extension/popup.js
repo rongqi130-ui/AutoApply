@@ -5,6 +5,7 @@ import {readAiConfig,readAiKey,permissionOrigin,buildAiPayload,requestAiSuggesti
 const $=id=>document.getElementById(id);
 const scan=$('scan'),open=$('open'),status=$('status'),summary=$('summary'),fields=$('fields'),fill=$('fill'),selectAll=$('selectAll'),toolbar=$('toolbar'),selectedCount=$('selectedCount');
 const aiSettings=$('aiSettings'),aiPreview=$('aiPreview'),aiReview=$('aiReview'),aiSend=$('aiSend'),aiCancel=$('aiCancel');
+const attachmentPanel=$('attachments'),attachmentList=$('attachmentList'),diagnostics=$('diagnostics');
 let preview=null,busy=false,pendingAi=null;
 const canSelect=row=>row.status==='ready'||row.status==='ai';
 const statuses={ready:'可填写',ai:'AI 建议',existing:'已有内容',manual:'手动处理',ambiguous:'待确认',unmatched:'未匹配',missing:'缺少资料',filled:'已填写',skipped:'已跳过',failed:'失败'};
@@ -20,9 +21,10 @@ function sync(){
   aiPreview.disabled=busy||!preview||!preview.config?.enabled||!preview.rows.some(r=>r.status==='unmatched')||Boolean(pendingAi);
   aiSend.disabled=busy||!pendingAi;aiCancel.disabled=busy;
   for(const input of fields.querySelectorAll('input[type="checkbox"]'))input.disabled=busy;
+  for(const button of attachmentList.querySelectorAll('button'))button.disabled=busy||!preview||Boolean(pendingAi);
 }
 function hideAiReview(){pendingAi=null;aiReview.hidden=true;$('aiPayload').textContent='';}
-function clearResults(){hideAiReview();preview=null;summary.hidden=true;toolbar.hidden=true;fields.replaceChildren();sync();}
+function clearResults(){hideAiReview();preview=null;summary.hidden=true;toolbar.hidden=true;fields.replaceChildren();attachmentList.replaceChildren();attachmentPanel.hidden=true;diagnostics.hidden=true;sync();}
 function render(rows,skipped,truncated,allowSelection){
   fields.replaceChildren();
   summary.hidden=false;summary.textContent='已识别 '+rows.length+' 个字段 · 可填写 '+rows.filter(canSelect).length+' 个 · 排除 '+skipped+' 个'+(truncated?' · 达到扫描上限':'');
@@ -34,12 +36,41 @@ function render(rows,skipped,truncated,allowSelection){
     }
     const main=create('div','field-main');
     main.append(create('div','field-label',row.field.label||'未命名字段'));
-    const meta=[row.field.type,row.field.group,row.field.required?'必填':''].filter(Boolean).join(' · ');
+    const meta=[row.field.type,row.field.group,row.field.frameDepth?'iframe':'',row.field.shadowDepth?'Shadow DOM':'',row.field.required?'必填':''].filter(Boolean).join(' · ');
     main.append(create('div','field-meta',meta),create('div','reason',row.reason));
     if(allowSelection&&canSelect(row))main.append(create('div','value-preview',row.value));
     li.append(main,create('span','state '+row.status,statuses[row.status]||'待确认'));fields.append(li);
   }
-  sync();
+  renderAttachments();sync();
+}
+function renderAttachments(){
+  attachmentList.replaceChildren();
+  const items=preview?.attachments||[],info=preview?.diagnostics;
+  attachmentPanel.hidden=!items.length;
+  diagnostics.hidden=!info;
+  if(info)diagnostics.textContent='同源框架 '+info.sameOriginFrames+' · 开放影子根 '+info.shadowRoots+' · 不可访问框架 '+info.unavailableFrames+(info.nodeLimit?' · 页面扫描达到节点上限':'');
+  for(const item of items){
+    const row=create('li'),main=create('div','field-main');
+    main.append(create('div','field-label',item.label||'未命名附件'));
+    main.append(create('div','field-meta',[item.group,item.required?'必填':'',item.multiple?'可选多个文件':'',item.frameDepth?'iframe':'',item.shadowDepth?'Shadow DOM':''].filter(Boolean).join(' · ')));
+    main.append(create('div','reason',item.hasValue?'已选择文件（不读取文件名）':'尚未选择文件'));
+    if(item.accept)main.append(create('div','field-meta','接收类型：'+item.accept));
+    const button=create('button',null,'定位');button.type='button';button.setAttribute('aria-label','定位 '+(item.label||'未命名附件'));
+    button.addEventListener('click',()=>locateAttachment(item.attachmentId));
+    row.append(main,button);attachmentList.append(row);
+  }
+}
+async function locateAttachment(attachmentId){
+  if(!preview||busy||pendingAi)return;
+  const snapshot=preview;busy=true;sync();
+  try{
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    if(tab?.id!==snapshot.tabId)throw new Error('tab changed');
+    const [injection]=await chrome.scripting.executeScript({target:{tabId:tab.id,documentIds:[snapshot.documentId]},func:scanPage,args:[{action:'locateAttachment',token:snapshot.token,attachmentId}]});
+    if(injection?.result?.status!=='located')throw new Error('stale attachment');
+    setStatus('已定位附件控件，请在网页中亲自选择文件。');window.close();
+  }catch{setStatus('附件控件已变化或不可访问，请重新扫描或在网页上手动选择文件。',true);}
+  finally{busy=false;sync();}
 }
 selectAll.addEventListener('change',()=>{
   for(const input of fields.querySelectorAll('input[data-source="rule"]'))input.checked=selectAll.checked;
@@ -58,9 +89,9 @@ scan.addEventListener('click',async()=>{
     const rows=matchFields(result.fields,profile);
     let config=null;try{config=await readAiConfig(chrome.storage.local);}catch{}
     const skipped=Object.values(result.skipped).reduce((a,b)=>a+b,0);
-    preview={tabId:tab.id,documentId:injection.documentId,token:result.token,rows,profile,config,skipped,truncated:result.truncated};
+    preview={tabId:tab.id,documentId:injection.documentId,token:result.token,rows,profile,config,skipped,truncated:result.truncated,attachments:Array.isArray(result.attachments)?result.attachments:[],diagnostics:result.diagnostics};
     render(rows,skipped,result.truncated,true);
-    setStatus(rows.some(r=>r.status==='ready')?'请核对拟填内容并选择字段。':'未找到可可靠匹配的字段，请检查资料库或手动填写。');
+    setStatus(rows.some(r=>r.status==='ready')?'请核对拟填内容并选择字段。':preview.attachments.length?'发现附件控件，请在网页中自行选择文件。':'未找到可可靠匹配的字段，请检查资料库或手动填写。');
   }catch{clearResults();setStatus('扫描或资料读取失败，请检查资料库并重新打开扩展。',true);}
   finally{busy=false;sync();}
 });
