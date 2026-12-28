@@ -9,6 +9,7 @@ on:
       - develop
       - feature/a1-profile
       - feature/a2-scanner
+      - feature/a3-fill
 
 permissions:
   contents: read
@@ -27,11 +28,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/profile.test.mjs tests/matcher.test.mjs
+      - run: node --test tests/profile.test.mjs tests/matcher.test.mjs tests/ai.test.mjs
       - run: node --check extension/options.mjs
       - run: node --check extension/popup.js
       - run: node --check extension/scanner.mjs
       - run: node --check extension/matcher.mjs
+      - run: node --check extension/ai.mjs
+      - run: node --check extension/ai-settings.mjs
   browser:
     name: Chromium MV3 integration
     runs-on: ubuntu-24.04
