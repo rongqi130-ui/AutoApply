@@ -26,7 +26,7 @@ test('Chromium MV3 profile editor: save, reload, export and import', {timeout:12
     await page.goto('chrome-extension://'+id+'/options.html');
     await page.getByText('本地资料已加载',{exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>chrome.runtime.getManifest().manifest_version),3);
-    assert.deepEqual(await page.evaluate(()=>chrome.runtime.getManifest().permissions),['storage']);
+    assert.deepEqual((await page.evaluate(()=>chrome.runtime.getManifest().permissions)).sort(),['activeTab','scripting','storage']);
     await page.getByLabel('姓名',{exact:true}).fill('虚构测试用户');
     await page.getByLabel('电子邮箱',{exact:true}).fill('fixture@example.com');
     const education=page.locator('section').filter({has:page.getByRole('heading',{name:'教育经历',exact:true})});

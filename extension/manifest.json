@@ -4,11 +4,13 @@
   "version": "0.1.0",
   "description": "本地优先的网申资料管理与辅助填写工具",
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab",
+    "scripting"
   ],
   "options_page": "options.html",
   "action": {
-    "default_title": "打开 AutoApply 资料库",
+    "default_title": "AutoApply 智能网申助手",
     "default_popup": "popup.html"
   }
 }
