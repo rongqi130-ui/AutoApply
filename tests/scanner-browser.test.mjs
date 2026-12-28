@@ -22,7 +22,7 @@ test('A2 actual DOM scanner behavior in Chromium',{timeout:60000},async t=>{
       await page.setContent('<input type="password"><input type="hidden"><input type="file"><input type="submit"><input name="verificationCode"><label>短信验证码<input></label><input autocomplete="one-time-code"><label>身份证号码<input></label><label>同意协议<input type="checkbox"></label><input style="display:none"><div hidden><input></div><div style="opacity:0"><input></div><div aria-hidden="true"><input></div><fieldset disabled><input></fieldset><input readonly><input aria-disabled="true"><input aria-readonly="true"><label>姓名<input></label>');
       const result=await page.evaluate(scanPage);
       assert.equal(result.fields.length,1);assert.equal(result.fields[0].label,'姓名');
-      assert.deepEqual(result.skipped,{unsupported:4,uneditable:4,hidden:4,sensitive:5});
+      assert.deepEqual(result.skipped,{unsupported:3,uneditable:4,hidden:4,sensitive:5});assert.equal(result.attachments.length,1);
     });
     await t.test('dynamic fields rescan and IDs separate same-name fields',async()=>{
       await page.setContent('<fieldset><legend>项目一</legend><label>项目名称<input name="project"></label></fieldset>');

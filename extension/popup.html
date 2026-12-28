@@ -3,9 +3,9 @@
 <body><main><header><h1>AutoApply</h1><p>智能网申助手</p></header>
 <div class="actions"><button id="scan" class="primary" type="button">扫描并匹配</button><button id="open" type="button">管理资料</button><button id="aiSettings" type="button">AI 设置</button></div>
 <p id="status" role="status" aria-live="polite">打开在线简历页面后，点击扫描。</p>
-<div id="summary" class="summary" hidden></div>
+<div id="summary" class="summary" hidden></div><p id="diagnostics" class="diagnostics" hidden></p>
 <div id="toolbar" class="toolbar" hidden><label><input id="selectAll" type="checkbox">选择全部可靠匹配</label><span id="selectedCount"></span></div>
-<button id="aiPreview" type="button" disabled>AI 辅助未匹配字段</button><section id="aiReview" class="summary" hidden><p id="aiDestination"></p><p>以下字段描述及固定字段目录将发送至模型。请核对是否包含不应发送的信息。</p><pre id="aiPayload"></pre><div class="actions"><button id="aiSend" class="primary" type="button">确认发送</button><button id="aiCancel" type="button">取消</button></div></section><ul id="fields" class="fields"></ul>
+<button id="aiPreview" type="button" disabled>AI 辅助未匹配字段</button><section id="aiReview" class="summary" hidden><p id="aiDestination"></p><p>以下字段描述及固定字段目录将发送至模型。请核对是否包含不应发送的信息。</p><pre id="aiPayload"></pre><div class="actions"><button id="aiSend" class="primary" type="button">确认发送</button><button id="aiCancel" type="button">取消</button></div></section><ul id="fields" class="fields"></ul><section id="attachments" class="attachment-panel" hidden><h2>附件上传辅助</h2><p>定位网页原始文件控件，然后由你亲自选择文件。不会读取、保存或上传文件。</p><ul id="attachmentList" class="fields"></ul></section>
 <button id="fill" type="button" class="primary fill" disabled>填写已选字段</button>
 <p class="notice">不会覆盖已有内容或自动提交。请检查全部填写结果后自行提交。</p>
 </main><script type="module" src="popup.js"></script></body></html>

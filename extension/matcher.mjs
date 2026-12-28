@@ -41,7 +41,27 @@ function compatible(field,value,key){
   if(field.type==='number')return /^-?\d+(?:\.\d+)?$/.test(value);
   return true;
 }
+function groupOrdinal(field){
+  const scope=scopeOf(field.group);if(!['education','projects'].includes(scope))return null;
+  const text=norm(field.group);
+  const matched=scope==='education'?(text.match(/^(?:教育经历|教育背景|education|educationexperience)(?:第)?([1-9]\d?)(?:条|项)?$/)||text.match(/^第([1-9]\d?)(?:条|项)?(?:教育经历|教育背景|education|educationexperience)$/)):(text.match(/^(?:项目经历|项目经验|project|projects|projectexperience)(?:第)?([1-9]\d?)(?:条|项)?$/)||text.match(/^第([1-9]\d?)(?:条|项)?(?:项目经历|项目经验|project|projects|projectexperience)$/));
+  return matched?{scope,index:Number(matched[1]),slot:scope+':'+matched[1]}:null;
+}
+function indexGroups(fields){
+  const groups=new Map();
+  for(const field of fields){const ordinal=groupOrdinal(field);if(!ordinal||!field.groupId)continue;if(!groups.has(ordinal.slot))groups.set(ordinal.slot,new Set());groups.get(ordinal.slot).add(field.groupId);}
+  return groups;
+}
+function numberedSource(field,scope,source,groups){
+  const ordinal=groupOrdinal(field);
+  if(ordinal&&ordinal.scope===scope){
+    if(!field.groupId||groups.get(ordinal.slot)?.size!==1||ordinal.index>source.length)return {invalid:true};
+    return {entry:source[ordinal.index-1],index:ordinal.index};
+  }
+  return source.length===1?{entry:source[0],index:1}:source.length===0?{entry:null}:{invalid:true};
+}
 export function matchFields(fields,profile){
+  const groups=indexGroups(fields);
   const rows=fields.map(field=>{
     const row={field,status:'unmatched',reason:'无可靠字段匹配'};
     if(field.hasValue)return {...row,status:'existing',reason:'已有内容，不覆盖'};
@@ -50,19 +70,25 @@ export function matchFields(fields,profile){
     const hints=[field.label,field.ariaLabel,field.placeholder,field.name,field.domId].map(norm).filter(Boolean);
     const matched=rules.filter(([scope,key,aliases,groupAliases=[]])=>{
       if(group&&['education','projects','skills','certificates'].includes(scope)&&scope!==group)return false;
-      if(group&&scope==='personal'&&key==='name'&&hints.every(h=>h==='name'||h==='名称'))return false;
+      if(group&&scope==='personal'&&key==='name'&&!hints.some(h=>['姓名','真实姓名','全名','fullname','realname'].includes(h)))return false;
       const candidates=[...aliases,...(group===scope?groupAliases:[])].map(norm);
       return hints.some(h=>candidates.includes(h));
     });
     if(matched.length!==1)return {...row,status:matched.length?'ambiguous':'unmatched',reason:matched.length?'多个匹配候选，需人工确认':'无可靠字段匹配'};
     const [scope,key]=matched[0];
     const source=profile[scope];
-    if(Array.isArray(source)&&source.length>1)return {...row,status:'ambiguous',reason:'存在多条经历，尚不能可靠定位'};
-    const value=scope==='root'?profile[key]:Array.isArray(source)?source[0]?.[key]:source?.[key];
-    const sourceKey=scope+'.'+key;
+    let entryIndex=null,entry=null;
+    if(Array.isArray(source)){
+      const resolution=numberedSource(field,scope,source,groups);
+      if(resolution.invalid)return {...row,status:'ambiguous',reason:'多条经历缺少唯一明确编号，或编号超出资料范围'};
+      entry=resolution.entry;entryIndex=resolution.index;
+    }
+    const value=scope==='root'?profile[key]:Array.isArray(source)?entry?.[key]:source?.[key];
+    const canonical=scope+'.'+key;
+    const sourceKey=Array.isArray(source)&&source.length>1?scope+'.'+entry.id+'.'+key:canonical;
     if(typeof value!=='string'||!value.trim())return {...row,status:'missing',reason:'资料库中缺少对应内容'};
-    if(!compatible(field,value,sourceKey))return {...row,status:'manual',reason:'资料格式与控件类型不兼容'};
-    return {...row,status:'ready',reason:'字段别名精确匹配',sourceKey,value};
+    if(!compatible(field,value,canonical))return {...row,status:'manual',reason:'资料格式与控件类型不兼容'};
+    return {...row,status:'ready',reason:Array.isArray(source)&&source.length>1?'按明确编号匹配资料库第 '+entryIndex+' 条经历，请核对顺序':'字段别名精确匹配',sourceKey,value};
   });
   const counts=new Map();
   for(const row of rows)if(row.status==='ready')counts.set(row.sourceKey,(counts.get(row.sourceKey)||0)+1);
@@ -73,6 +99,7 @@ export const AI_FIELDS=Object.freeze(rules.map(([scope,key,aliases])=>Object.fre
 export function applyAiSuggestions(rows,profile,suggestions){
   const used=new Set(rows.filter(r=>r.status==='ready'||r.status==='ai').map(r=>r.sourceKey));
   const map=new Map(suggestions.map(s=>[s.fieldId,s]));
+  const groups=indexGroups(rows.map(r=>r.field));
   const candidates=rows.map(row=>{
     if(row.status!=='unmatched')return row;
     const suggestion=map.get(row.field.scanId);
@@ -82,7 +109,7 @@ export function applyAiSuggestions(rows,profile,suggestions){
     const [scope,key]=rule,group=scopeOf(row.field.group);
     if(group&&['education','projects','skills','certificates'].includes(scope)&&scope!==group)return row;
     const source=profile[scope];
-    if(Array.isArray(source)&&source.length!==1)return row;
+    if(Array.isArray(source)&&(source.length!==1||numberedSource(row.field,scope,source,groups).invalid))return row;
     const value=scope==='root'?profile[key]:Array.isArray(source)?source[0]?.[key]:source?.[key];
     if(typeof value!=='string'||!value.trim()||!fillTypes.has(row.field.type)||!compatible(row.field,value,suggestion.key))return row;
     return {...row,status:'ai',reason:'AI 建议（模型自评 '+Math.round(suggestion.confidence*100)+'%），请人工核对',sourceKey:suggestion.key,value};
