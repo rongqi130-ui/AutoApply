@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {matchFields} from '../extension/matcher.mjs';
+import {newProfile,newEntry} from '../extension/profile.mjs';
+const profile=()=>{const p=newProfile();p.personal.name='虚构用户';p.personal.email='demo@example.com';p.personal.birthDate='2000-01-01';p.education.push({...newEntry('education','edu'),school:'示例大学',degree:'本科',start:'2024-09'});return p;};
+const field=(label,extra={})=>({scanId:'field-1',label,type:'text',group:'',ariaLabel:'',placeholder:'',name:'',domId:'',hasValue:false,...extra});
+test('exact alias',()=>{const [r]=matchFields([field(' 姓名：* ')],profile());assert.equal(r.status,'ready');assert.equal(r.value,'虚构用户');});
+test('English alias',()=>assert.equal(matchFields([field('Email address',{type:'email'})],profile())[0].value,'demo@example.com'));
+test('group-scoped date',()=>assert.equal(matchFields([field('开始时间',{group:'教育经历',type:'month'})],profile())[0].value,'2024-09'));
+test('do not infer ambiguous group',()=>assert.equal(matchFields([field('开始时间')],profile())[0].status,'unmatched'));
+test('conflicting identifiers',()=>assert.equal(matchFields([field('姓名',{name:'school'})],profile())[0].status,'ambiguous'));
+test('existing content protected',()=>assert.equal(matchFields([field('姓名',{hasValue:true})],profile())[0].status,'existing'));
+test('missing data',()=>assert.equal(matchFields([field('手机号')],profile())[0].status,'missing'));
+test('multiple entries require manual selection',()=>{const p=profile();p.education.push({...newEntry('education','edu2'),school:'其他学校'});assert.equal(matchFields([field('学校')],p)[0].status,'ambiguous');});
+test('duplicate target fields are ambiguous',()=>assert.deepEqual(matchFields([field('姓名'),field('name',{scanId:'field-2'})],profile()).map(r=>r.status),['ambiguous','ambiguous']));
+test('incompatible control type',()=>assert.equal(matchFields([field('姓名',{type:'email'})],profile())[0].status,'manual'));
+test('radio and checkbox manual',()=>assert.deepEqual(matchFields([field('姓名',{type:'radio'}),field('姓名',{type:'checkbox'})],profile()).map(r=>r.status),['manual','manual']));
+test('native select can be previewed',()=>assert.equal(matchFields([field('学历',{type:'select-one'})],profile())[0].value,'本科'));
