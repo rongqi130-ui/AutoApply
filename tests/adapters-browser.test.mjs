@@ -19,8 +19,8 @@ test('A6 isolated synthetic platform fixtures, not real website DOM',{timeout:60
       ];
       for(const [url,platform,label1,label2,type2,v1,v2] of fixtures){
         // Route locally: no live official network navigation or actual applicant information.
-        await page.route(url,route=>route.fulfill({contentType:'text/html',body:'<label>'+label1+'<input id="a"></label><label>'+label2+'<input id="b" type="'+type2+'"></label><label>验证码<input id="secret"></label><button type="submit">投递</button>'}));
-        await page.goto(url);const adapter=resolveAdapter(page.url());assert.equal(adapter.name,platform);
+        await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta charset="utf-8"><label>'+label1+'<input id="a"></label><label>'+label2+'<input id="b" type="'+type2+'"></label><label>验证码<input id="secret"></label><button type="submit">投递</button>'}));
+        await page.goto(url);assert.equal(await page.evaluate(()=>document.characterSet),'UTF-8');assert.equal(await page.locator('label').last().textContent(),'验证码');const adapter=resolveAdapter(page.url());assert.equal(adapter.name,platform);
         const scan=await page.evaluate(scanPage);assert.equal(scan.fields.length,2);
         const rows=matchFields(scan.fields,mockProfile(),adapter);
         assert.deepEqual(rows.map(r=>r.value),[v1,v2]);assert.ok(rows.every(r=>r.status==='ready'));
