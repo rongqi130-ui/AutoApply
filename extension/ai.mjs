@@ -74,7 +74,7 @@ export async function requestAiSuggestions({config,key='',payload,fetchImpl=fetc
   // Reconstruct exclusively from reviewed label/type/group and fixed catalog.
   if(!Array.isArray(payload.fields)||payload.fields.length>LIMIT)throw new Error('字段请求超出范围');
   const fields=payload.fields.map(f=>{
-    if(!/^field-\\d+$/.test(f.fieldId)||!acceptedTypes.has(f.type)||safeLabel(f.label)!==f.label||!f.label||(f.group&&safeLabel(f.group)!==f.group))throw new Error('字段描述无效');
+    if(!/^field-\d+$/.test(f.fieldId)||!acceptedTypes.has(f.type)||safeLabel(f.label)!==f.label||!f.label||(f.group&&safeLabel(f.group)!==f.group))throw new Error('字段描述无效');
     return {fieldId:f.fieldId,label:f.label,type:f.type,...(f.group?{group:f.group}:{})};
   });
   if(new Set(fields.map(f=>f.fieldId)).size!==fields.length)throw new Error('字段 ID 重复');
