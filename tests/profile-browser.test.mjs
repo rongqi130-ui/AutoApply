@@ -66,7 +66,16 @@ test('Chromium MV3 profile editor: save, reload, export and import', {timeout:12
     await page.reload();
     await page.getByText('本地资料已加载',{exact:true}).waitFor();
     assert.equal(await page.getByLabel('姓名',{exact:true}).inputValue(),'虚构导入用户');
-    assert.deepEqual(requests,[],'options page must not send HTTP requests');
+    await page.goto('chrome-extension://'+id+'/ai-settings.html');
+    await page.getByText('AI 当前关闭。',{exact:true}).waitFor();
+    assert.equal(await page.locator('#enabled').isChecked(),false);
+    assert.equal(await page.locator('#key').inputValue(),'');
+    assert.equal(await page.evaluate(async()=>Object.hasOwn(await chrome.storage.local.get('autoapply.ai.config.v1'),'autoapply.ai.config.v1')),false);
+    assert.equal(await page.evaluate(async()=>chrome.permissions.contains({origins:['https://example.test/*']})),false);
+    await page.goto('chrome-extension://'+id+'/popup.html');
+    await page.getByRole('button',{name:'扫描并匹配'}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'AI 辅助未匹配字段'}).isDisabled(),true);
+    assert.deepEqual(requests,[],'extension pages must not send HTTP requests by default');
   } finally {
     await context?.close();
     await rm(userDir,{recursive:true,force:true});

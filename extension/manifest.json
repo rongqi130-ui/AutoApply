@@ -12,5 +12,10 @@
   "action": {
     "default_title": "AutoApply 智能网申助手",
     "default_popup": "popup.html"
-  }
+  },
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ]
 }

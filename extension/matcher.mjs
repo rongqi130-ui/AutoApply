@@ -68,3 +68,26 @@ export function matchFields(fields,profile){
   for(const row of rows)if(row.status==='ready')counts.set(row.sourceKey,(counts.get(row.sourceKey)||0)+1);
   return rows.map(row=>row.status==='ready'&&counts.get(row.sourceKey)>1?{field:row.field,status:'ambiguous',reason:'页面有多个同类字段，需人工确认'}:row);
 }
+
+export const AI_FIELDS=Object.freeze(rules.map(([scope,key,aliases])=>Object.freeze({key:scope+'.'+key,label:aliases[0]})));
+export function applyAiSuggestions(rows,profile,suggestions){
+  const used=new Set(rows.filter(r=>r.status==='ready'||r.status==='ai').map(r=>r.sourceKey));
+  const map=new Map(suggestions.map(s=>[s.fieldId,s]));
+  const candidates=rows.map(row=>{
+    if(row.status!=='unmatched')return row;
+    const suggestion=map.get(row.field.scanId);
+    if(!suggestion||suggestion.confidence<0.85||used.has(suggestion.key))return row;
+    const rule=rules.find(([scope,key])=>scope+'.'+key===suggestion.key);
+    if(!rule)return row;
+    const [scope,key]=rule,group=scopeOf(row.field.group);
+    if(group&&['education','projects','skills','certificates'].includes(scope)&&scope!==group)return row;
+    const source=profile[scope];
+    if(Array.isArray(source)&&source.length!==1)return row;
+    const value=scope==='root'?profile[key]:Array.isArray(source)?source[0]?.[key]:source?.[key];
+    if(typeof value!=='string'||!value.trim()||!fillTypes.has(row.field.type)||!compatible(row.field,value,suggestion.key))return row;
+    return {...row,status:'ai',reason:'AI 建议（模型自评 '+Math.round(suggestion.confidence*100)+'%），请人工核对',sourceKey:suggestion.key,value};
+  });
+  const counts=new Map();
+  for(const row of candidates)if(row.status==='ai')counts.set(row.sourceKey,(counts.get(row.sourceKey)||0)+1);
+  return candidates.map(row=>row.status==='ai'&&counts.get(row.sourceKey)>1?{field:row.field,status:'ambiguous',reason:'AI 多个候选指向同一资料项，需人工处理'}:row);
+}

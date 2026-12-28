@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AutoApply · AI 设置</title><link rel="stylesheet" href="options.css"><link rel="stylesheet" href="ai-settings.css"></head><body><main>
+<header><div><h1>AI 辅助匹配</h1><p>仅辅助识别规则未匹配的字段</p></div><a href="options.html">个人资料库</a></header>
+<p class="notice">默认关闭。启用后，每次发送前都会显示待发送的字段标签及模型地址，需要你确认。不会发送简历库内容或当前字段值。网页标签仍可能包含信息，请检查预览。</p>
+<p id="status" role="status" aria-live="polite"></p>
+<form id="settings" novalidate><fieldset id="editor" disabled><section><label class="enable"><input id="enabled" type="checkbox">启用 AI 辅助匹配</label><div class="fields">
+<label class="wide">OpenAI 兼容 API 完整地址<input id="endpoint" type="url" placeholder="https://api.example.com/v1/chat/completions" maxlength="1024"></label>
+<label class="wide">模型名称<input id="model" type="text" placeholder="模型 ID" maxlength="128"></label>
+<label class="wide">API Key（可选，仅当前浏览器会话）<input id="key" type="password" autocomplete="off" maxlength="4096"></label></div>
+<p id="keyStatus" class="note"></p><p class="note">外部 API 必须使用 HTTPS；本机 localhost 或 127.0.0.1 可使用 HTTP。浏览器按域名授予临时申请的站点权限，程序只请求已配置的完整地址，不跟随重定向。</p>
+<div class="actions"><button id="save" class="primary" type="submit">保存设置</button><button id="clear" type="button">清除会话密钥</button></div></section></fieldset></form>
+</main><script type="module" src="ai-settings.mjs"></script></body></html>
