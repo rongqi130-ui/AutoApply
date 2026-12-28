@@ -1,10 +1,12 @@
 import {scanPage} from './scanner.mjs';
 import {matchFields,applyAiSuggestions} from './matcher.mjs';
 import {readProfile} from './profile.mjs';
+import {resolveAdapter,adapterStatus} from './adapters.mjs';
 import {readAiConfig,readAiKey,permissionOrigin,buildAiPayload,requestAiSuggestions} from './ai.mjs';
 const $=id=>document.getElementById(id);
 const scan=$('scan'),open=$('open'),status=$('status'),summary=$('summary'),fields=$('fields'),fill=$('fill'),selectAll=$('selectAll'),toolbar=$('toolbar'),selectedCount=$('selectedCount');
 const aiSettings=$('aiSettings'),aiPreview=$('aiPreview'),aiReview=$('aiReview'),aiSend=$('aiSend'),aiCancel=$('aiCancel');
+const platform=$('platform');
 const attachmentPanel=$('attachments'),attachmentList=$('attachmentList'),diagnostics=$('diagnostics');
 let preview=null,busy=false,pendingAi=null;
 const canSelect=row=>row.status==='ready'||row.status==='ai';
@@ -24,7 +26,7 @@ function sync(){
   for(const button of attachmentList.querySelectorAll('button'))button.disabled=busy||!preview||Boolean(pendingAi);
 }
 function hideAiReview(){pendingAi=null;aiReview.hidden=true;$('aiPayload').textContent='';}
-function clearResults(){hideAiReview();preview=null;summary.hidden=true;toolbar.hidden=true;fields.replaceChildren();attachmentList.replaceChildren();attachmentPanel.hidden=true;diagnostics.hidden=true;sync();}
+function clearResults(){hideAiReview();preview=null;platform.hidden=true;summary.hidden=true;toolbar.hidden=true;fields.replaceChildren();attachmentList.replaceChildren();attachmentPanel.hidden=true;diagnostics.hidden=true;sync();}
 function render(rows,skipped,truncated,allowSelection){
   fields.replaceChildren();
   summary.hidden=false;summary.textContent='已识别 '+rows.length+' 个字段 · 可填写 '+rows.filter(canSelect).length+' 个 · 排除 '+skipped+' 个'+(truncated?' · 达到扫描上限':'');
@@ -86,10 +88,12 @@ scan.addEventListener('click',async()=>{
     const [injection]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:scanPage});
     const result=injection?.result;
     if(!result||!Array.isArray(result.fields)||!result.token||!injection.documentId)throw new Error('invalid scan result');
-    const rows=matchFields(result.fields,profile);
+    const adapter=resolveAdapter(tab.url);
+    platform.hidden=false;platform.textContent=adapter.name+' · '+adapterStatus(adapter);
+    const rows=matchFields(result.fields,profile,adapter);
     let config=null;try{config=await readAiConfig(chrome.storage.local);}catch{}
     const skipped=Object.values(result.skipped).reduce((a,b)=>a+b,0);
-    preview={tabId:tab.id,documentId:injection.documentId,token:result.token,rows,profile,config,skipped,truncated:result.truncated,attachments:Array.isArray(result.attachments)?result.attachments:[],diagnostics:result.diagnostics};
+    preview={tabId:tab.id,documentId:injection.documentId,token:result.token,rows,profile,config,adapterId:adapter.id,skipped,truncated:result.truncated,attachments:Array.isArray(result.attachments)?result.attachments:[],diagnostics:result.diagnostics};
     render(rows,skipped,result.truncated,true);
     setStatus(rows.some(r=>r.status==='ready')?'请核对拟填内容并选择字段。':preview.attachments.length?'发现附件控件，请在网页中自行选择文件。':'未找到可可靠匹配的字段，请检查资料库或手动填写。');
   }catch{clearResults();setStatus('扫描或资料读取失败，请检查资料库并重新打开扩展。',true);}

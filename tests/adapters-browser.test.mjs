@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {scanPage} from '../extension/scanner.mjs';
+import {matchFields} from '../extension/matcher.mjs';
+import {resolveAdapter} from '../extension/adapters.mjs';
+import {newProfile,newEntry} from '../extension/profile.mjs';
+const mockProfile=()=>{const p=newProfile();p.personal.phone='13800000000';p.education.push({...newEntry('education','edu'),school:'示例大学',major:'软件工程',end:'2028-07'});p.preferences.availableDate='2027-01-01';return p;};
+test('A6 isolated synthetic platform fixtures, not real website DOM',{timeout:60000},async t=>{
+  const browser=await chromium.launch();
+  try{
+    const page=await browser.newPage();
+    await page.route('**/*',route=>route.abort()); // block any non-fixture traffic
+    await t.test('three verified entry hosts select presets against anonymous fixture pages',async()=>{
+      const fixtures=[
+        ['https://jobs.bytedance.com/autoapply-fixture','字节跳动','就读学校','最早到岗时间','date','示例大学','2027-01-01'],
+        ['https://campus-talent.alibaba.com/autoapply-fixture','阿里巴巴','在读院校','所学专业名称','text','示例大学','软件工程'],
+        ['https://campus.jd.com/autoapply-fixture','京东','联系手机','毕业年月（预计）','month','13800000000','2028-07']
+      ];
+      for(const [url,platform,label1,label2,type2,v1,v2] of fixtures){
+        // Route locally: no live official network navigation or actual applicant information.
+        await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta charset="utf-8"><label>'+label1+'<input id="a"></label><label>'+label2+'<input id="b" type="'+type2+'"></label><label>验证码<input id="secret"></label><button type="submit">投递</button>'}));
+        await page.goto(url);assert.equal(await page.evaluate(()=>document.characterSet),'UTF-8');assert.equal(await page.locator('label').last().textContent(),'验证码');const adapter=resolveAdapter(page.url());assert.equal(adapter.name,platform);
+        const scan=await page.evaluate(scanPage);assert.equal(scan.fields.length,2);
+        const rows=matchFields(scan.fields,mockProfile(),adapter);
+        assert.deepEqual(rows.map(r=>r.value),[v1,v2]);assert.ok(rows.every(r=>r.status==='ready'));
+        const result=await page.evaluate(scanPage,{action:'fill',token:scan.token,choices:rows.map(r=>({scanId:r.field.scanId,value:r.value}))});
+        assert.ok(result.results.every(x=>x.status==='filled'));assert.equal(await page.locator('#a').inputValue(),v1);assert.equal(await page.locator('#b').inputValue(),v2);assert.equal(await page.locator('#secret').inputValue(),'');
+        await page.unroute(url);
+      }
+    });
+    await t.test('custom widgets identified but never written or read for values',async()=>{
+      await page.setContent('<label for="native">学校</label><input id="native" role="combobox" value="私有已填项"><div role="listbox" aria-label="学历">私有列表内容</div><div contenteditable="true" aria-label="项目描述">私有富文本</div><div role="textbox" aria-label="身份证号码"></div><div role="combobox" style="display:none" aria-label="隐藏"></div><label>专业<input id="major"></label>');
+      const scan=await page.evaluate(scanPage);
+      assert.equal(scan.fields.length,4);assert.deepEqual(scan.fields.map(f=>f.type),['custom-combobox','custom-listbox','custom-editable','text']);
+      assert.ok(!JSON.stringify(scan).includes('私有'));
+      const rows=matchFields(scan.fields,mockProfile(),resolveAdapter('https://campus.jd.com'));assert.deepEqual(rows.map(r=>r.status),['manual','manual','manual','ready']);
+      const result=await page.evaluate(scanPage,{action:'fill',token:scan.token,choices:scan.fields.slice(0,3).map(f=>({scanId:f.scanId,value:'不得写入'}))});
+      assert.ok(result.results.every(r=>r.status==='skipped'));assert.equal(await page.locator('#native').inputValue(),'私有已填项');assert.equal(await page.locator('[contenteditable]').textContent(),'私有富文本');
+    });
+  }finally{await browser.close();}
+});

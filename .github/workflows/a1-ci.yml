@@ -11,6 +11,7 @@ on:
       - feature/a2-scanner
       - feature/a3-fill
       - feature/a4-ai
+      - feature/a5-dynamic
 
 permissions:
   contents: read
@@ -29,13 +30,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/profile.test.mjs tests/matcher.test.mjs tests/ai.test.mjs tests/dynamic.test.mjs
+      - run: node --test tests/profile.test.mjs tests/matcher.test.mjs tests/ai.test.mjs tests/dynamic.test.mjs tests/adapters.test.mjs
       - run: node --check extension/options.mjs
       - run: node --check extension/popup.js
       - run: node --check extension/scanner.mjs
       - run: node --check extension/matcher.mjs
       - run: node --check extension/ai.mjs
       - run: node --check extension/ai-settings.mjs
+      - run: node --check extension/adapters.mjs
   browser:
     name: Chromium MV3 integration
     runs-on: ubuntu-24.04
@@ -47,4 +49,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts playwright@1.56.1
       - run: npx playwright install --with-deps chromium
-      - run: node --test tests/profile-browser.test.mjs tests/scanner-browser.test.mjs tests/fill-browser.test.mjs tests/dynamic-browser.test.mjs
+      - run: node --test tests/profile-browser.test.mjs tests/scanner-browser.test.mjs tests/fill-browser.test.mjs tests/dynamic-browser.test.mjs tests/adapters-browser.test.mjs

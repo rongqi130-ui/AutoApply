@@ -60,7 +60,7 @@ function numberedSource(field,scope,source,groups){
   }
   return source.length===1?{entry:source[0],index:1}:source.length===0?{entry:null}:{invalid:true};
 }
-export function matchFields(fields,profile){
+export function matchFields(fields,profile,adapter=null){
   const groups=indexGroups(fields);
   const rows=fields.map(field=>{
     const row={field,status:'unmatched',reason:'无可靠字段匹配'};
@@ -71,7 +71,8 @@ export function matchFields(fields,profile){
     const matched=rules.filter(([scope,key,aliases,groupAliases=[]])=>{
       if(group&&['education','projects','skills','certificates'].includes(scope)&&scope!==group)return false;
       if(group&&scope==='personal'&&key==='name'&&!hints.some(h=>['姓名','真实姓名','全名','fullname','realname'].includes(h)))return false;
-      const candidates=[...aliases,...(group===scope?groupAliases:[])].map(norm);
+      const preset=adapter?.aliases?.[scope+'.'+key];
+      const candidates=[...aliases,...(group===scope?groupAliases:[]),...(Array.isArray(preset)?preset:[])].map(norm);
       return hints.some(h=>candidates.includes(h));
     });
     if(matched.length!==1)return {...row,status:matched.length?'ambiguous':'unmatched',reason:matched.length?'多个匹配候选，需人工确认':'无可靠字段匹配'};

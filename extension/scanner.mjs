@@ -59,10 +59,20 @@ export async function scanPage(request = {}) {
     }
     return true;
   };
+  const customKind=element=>{
+    const tag=element.localName,role=String(element.getAttribute('role')??'').trim().toLowerCase();
+    // Native input backing a combobox may trigger custom selection logic; leave it manual.
+    if(tag==='input'&&(role==='combobox'||['list','both'].includes(element.getAttribute('aria-autocomplete'))))return 'custom-combobox';
+    if(['input','select','textarea'].includes(tag))return '';
+    if(role==='combobox'||role==='listbox'||role==='textbox')return 'custom-'+role;
+    if(element.isContentEditable&&['','true','plaintext-only'].includes(String(element.getAttribute('contenteditable')??'missing').toLowerCase()))return 'custom-editable';
+    return '';
+  };
   const describe=element=>{
     const tag=element.localName;
-    const type=tag==='input'?element.type:tag==='select'?(element.multiple?'select-multiple':'select-one'):tag;
-    if(tag==='input'&&!types.has(type))return {skip:'unsupported'};
+    const custom=customKind(element);
+    const type=custom||(tag==='input'?element.type:tag==='select'?(element.multiple?'select-multiple':'select-one'):tag);
+    if(tag==='input'&&!types.has(element.type))return {skip:'unsupported'};
     if(!editable(element))return {skip:'uneditable'};
     if(!visible(element))return {skip:'hidden'};
     const labels=Array.from(element.labels??[],labelText).filter(Boolean);
@@ -81,8 +91,8 @@ export async function scanPage(request = {}) {
       element.getAttribute('aria-label'),element.getAttribute('autocomplete')].join(' ');
     if(sensitive.test(safety)||/(?:^|\s)(?:cc-[\w-]+|current-password|new-password|one-time-code)(?:\s|$)/i.test(autocomplete))return {skip:'sensitive'};
     // Never return existing field values, option values, DOM HTML or cookies.
-    const hasValue=type==='file'?Boolean(element.files?.length):type==='radio'||type==='checkbox'?element.checked:tag==='select'?Array.from(element.selectedOptions).some(option=>option.value.trim()!==''):String(element.value??'').trim()!=='';
-    return {field:{label,name,domId,placeholder,ariaLabel,group,autocomplete,type,tag,required:element.required||element.getAttribute('aria-required')==='true',hasValue:Boolean(hasValue),...contextOf(element),...(type==='file'?{accept:clean(element.getAttribute('accept')),multiple:element.multiple}:{})}};
+    const hasValue=custom?null:type==='file'?Boolean(element.files?.length):type==='radio'||type==='checkbox'?element.checked:tag==='select'?Array.from(element.selectedOptions).some(option=>option.value.trim()!==''):String(element.value??'').trim()!=='';
+    return {field:{label,name,domId,placeholder,ariaLabel,group,autocomplete,type,tag,required:Boolean(element.required||element.getAttribute('aria-required')==='true'),hasValue:custom?null:Boolean(hasValue),...contextOf(element),...(type==='file'?{accept:clean(element.getAttribute('accept')),multiple:element.multiple}:{})}};
   };
   const stateKey='__autoapplyScanStateV3';
   const sameContext=record=>topReachable(record.element)&&record.element.ownerDocument===record.ownerDocument&&record.element.getRootNode()===record.root&&nearestFieldset(record.element)===record.groupElement;
@@ -150,7 +160,7 @@ export async function scanPage(request = {}) {
   let visited=0,totalCandidates=0;
   while(stack.length&&visited<MAX_NODES){
     const node=stack.pop();if(!node)continue;visited++;
-    if(['input','textarea','select'].includes(node.localName)){
+    if(['input','textarea','select'].includes(node.localName)||customKind(node)){
       totalCandidates++;if(candidates.length<MAX_CANDIDATES)candidates.push(node);
     }
     const children=Array.from(node.children??[]);
