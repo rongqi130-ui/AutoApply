@@ -3,7 +3,6 @@ name: A1 verification
 on:
   push:
     branches:
-      - feature/a1-profile
       - develop
   pull_request:
     branches:
@@ -11,6 +10,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: a1-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   unit:
@@ -25,3 +28,15 @@ jobs:
       - run: node --test tests/profile.test.mjs
       - run: node --check extension/options.mjs
       - run: node --check extension/popup.js
+  browser:
+    name: Chromium MV3 integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/profile-browser.test.mjs
