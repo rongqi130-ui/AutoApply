@@ -31,3 +31,5 @@ export function resolveAdapter(value){
 export function adapterStatus(adapter){
   return adapter?.verification==='entry-only'?'已识别官方入口 · 预设规则 · 真实表单待验收':'通用识别规则';
 }
+
+export function adapterById(id){return adapters.find(a=>a.id===id)||GENERIC_ADAPTER;}

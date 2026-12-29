@@ -19,7 +19,7 @@ function sync(){
   const readyInputs=Array.from(fields.querySelectorAll('input[data-source="rule"]')),ruleSelected=readyInputs.filter(e=>e.checked).length;
   selectedCount.textContent='已选 '+selected+' / '+total;
   selectAll.checked=readyInputs.length>0&&ruleSelected===readyInputs.length;selectAll.indeterminate=ruleSelected>0&&ruleSelected<readyInputs.length;
-  selectAll.disabled=busy||!readyInputs.length;fill.disabled=busy||!preview||!selected||Boolean(pendingAi);scan.disabled=busy;open.disabled=busy;aiSettings.disabled=busy;
+  selectAll.disabled=busy||!readyInputs.length;fill.disabled=busy||!preview||!selected||Boolean(pendingAi);scan.disabled=busy;open.disabled=busy;aiSettings.disabled=busy;$('applications').disabled=busy;
   aiPreview.disabled=busy||!preview||!preview.config?.enabled||!preview.rows.some(r=>r.status==='unmatched')||Boolean(pendingAi);
   aiSend.disabled=busy||!pendingAi;aiCancel.disabled=busy;
   for(const input of fields.querySelectorAll('input[type="checkbox"]'))input.disabled=busy;
@@ -98,6 +98,16 @@ scan.addEventListener('click',async()=>{
     setStatus(rows.some(r=>r.status==='ready')?'请核对拟填内容并选择字段。':preview.attachments.length?'发现附件控件，请在网页中自行选择文件。':'未找到可可靠匹配的字段，请检查资料库或手动填写。');
   }catch{clearResults();setStatus('扫描或资料读取失败，请检查资料库并重新打开扩展。',true);}
   finally{busy=false;sync();}
+});
+$('applications').addEventListener('click',async()=>{
+  try{
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    const adapter=resolveAdapter(tab?.url);
+    // Only public platform ID, never the active page URL or form values.
+    const url=new URL(chrome.runtime.getURL('applications.html'));
+    if(adapter.id!=='generic')url.searchParams.set('platform',adapter.id);
+    await chrome.tabs.create({url:url.href});
+  }catch{setStatus('无法打开投递记录。',true);}
 });
 aiSettings.addEventListener('click',()=>chrome.tabs.create({url:chrome.runtime.getURL('ai-settings.html')}).catch(()=>setStatus('无法打开 AI 设置。',true)));
 aiPreview.addEventListener('click',()=>{
