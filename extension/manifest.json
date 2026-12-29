@@ -17,5 +17,6 @@
     "https://*/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
-  ]
+  ],
+  "version_name": "0.1.0-rc.1"
 }
