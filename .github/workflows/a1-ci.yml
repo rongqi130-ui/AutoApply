@@ -3,6 +3,7 @@ name: Extension verification
 on:
   push:
     branches:
+      - main
       - develop
   pull_request:
     branches:
@@ -80,8 +81,8 @@ jobs:
       - run: python -m unittest discover -s tests -p test_package.py -v
       - run: python tools/package_extension.py
   candidate:
-    name: Upload validated release candidate
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    name: Upload validated test build
+    if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: [unit, browser, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
