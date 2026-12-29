@@ -1,16 +1,16 @@
-# A8 · v0.1.0-rc.1 交付与验收
+# A8 · v0.1.0-rc.2 交付与验收
 
 ## 发布候选
 - A7 基线：89d9f9be1168e1366d84bb5f06a3f374e52d989a（88 项历史自动回归通过）。
 - 采用独立 release/v0.1.0-candidate 分支，保留堆叠 PR；不提前合并或发布稳定版。
-- Manifest version 0.1.0、version_name 0.1.0-rc.1；正式版版本命名留待验收。
+- Manifest version 0.1.0、version_name 0.1.0-rc.2；正式版版本命名留待验收。
 - ZIP 根目录直接包含 manifest.json。固定文件白名单、顺序、时间戳、权限、LF 换行；拒绝额外文件、符号链接及 Manifest 权限/入口变化。不将 docs、tests、个人导出、环境文件打入安装包。
 - 该白名单防止意外附带额外文件，不等同于内容级秘密扫描或全面安全审计。
 - CI 在 Ubuntu/Windows 运行打包测试，并在 Ubuntu Chromium 中对解压的候选代码执行浏览器回归；通过后上传 ZIP 及 SHA-256 校验值。
 
 ## Windows 安装
-1. 从通过的 A8 Actions 运行中下载候选 artifact，解压外层 ZIP，然后解压内部 AutoApply-0.1.0-rc.1.zip。
-2. 可在 PowerShell 用 `Get-FileHash .\AutoApply-0.1.0-rc.1.zip -Algorithm SHA256` 核对 SHA256SUMS.txt。
+1. 从通过的 A8 Actions 运行中下载候选 artifact，解压外层 ZIP，然后解压内部 AutoApply-0.1.0-rc.2.zip。
+2. 可在 PowerShell 用 `Get-FileHash .\AutoApply-0.1.0-rc.2.zip -Algorithm SHA256` 核对 SHA256SUMS.txt。
 3. Chrome: chrome://extensions/；Edge: edge://extensions/；开启开发者模式，加载已解压扩展，选择 manifest.json 所在文件夹。
 4. 将工具栏 AutoApply 固定。首次用虚构资料测试；点击管理资料，保存、关闭后重开；检查 AI 默认关闭。
 5. 在本机示例页面测试（源代码根目录运行 `python -m http.server 8765 --bind 127.0.0.1`，浏览器打开 http://127.0.0.1:8765/fixtures/resume-demo.html）。须从源码仓库启动该本地示例，安装包不包含 fixtures。
@@ -29,3 +29,6 @@
 
 ## 卸载与备份
 先导出个人资料、投递记录；JSON 明文存放在用户控制的位置，勿提交 Git。删除扩展可能清除本地存储。重新安装时资料需自行导入；不同解压路径可能产生不同扩展 ID。
+
+## RC2 — 实际页面反馈 #20
+Windows 用户反馈真实字节跳动简历编辑页面扫描 37 字段、0 可填写、20 排除，多处未命名。新增保守的同一单控件容器可见相邻标签提取，使用有限字段词表，不返回任意附近文字；敏感、隐藏、多控件和变化后的预览均拒绝。匿名合成结构回归，不代表真实站点已经通过；仍需实际复测和检查资料库。复杂选择器/日期组件仍手动处理。

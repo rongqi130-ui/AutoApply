@@ -68,6 +68,39 @@ export async function scanPage(request = {}) {
     if(element.isContentEditable&&['','true','plaintext-only'].includes(String(element.getAttribute('contenteditable')??'missing').toLowerCase()))return 'custom-editable';
     return '';
   };
+  // A non-semantic form item often uses a static div/span before a wrapped input.
+  // Never walk across multi-control sections or return arbitrary neighboring page text.
+  const neighborTerms=new Map([
+    '姓名','真实姓名','中文姓名','全名','手机','手机号','手机号码','联系电话','联系方式','电话','邮箱','电子邮箱','电子邮件','联系邮箱','常用邮箱',
+    '现居城市','居住城市','现居住地','目前所在城市','当前所在城市','籍贯','户籍地','出生日期','出生年月','生日',
+    '学校','学校名称','毕业院校','院校名称','就读院校','就读学校','在读院校','院校全称','专业','所学专业','专业名称','就读专业','学历','学位','最高学历','学历层次',
+    '入学时间','入学年月','入学日期','毕业时间','毕业年月','毕业日期','预计毕业时间','预计毕业年月','预计毕业日期',
+    '项目名称','项目名','项目标题','担任角色','项目角色','项目开始时间','项目结束时间','项目描述','项目介绍','项目经历描述','项目链接','作品链接','项目地址',
+    '技能名称','专业技能名称','技能说明','熟练程度','证书名称','颁发机构','发证机构','取得年月','获得日期','证书日期',
+    '求职岗位','意向岗位','申请职位','目标岗位','意向城市','期望工作城市','工作地点','可到岗时间','可到岗日期','到岗日期','到岗时间','入职时间','最早到岗时间','可实习时长','实习时长','实习周期','期望薪资','期望工资','自我评价','个人总结','个人简介','自我介绍'
+  ].map(text=>[text,text]));
+  const controlSelector='input,textarea,select,button,[role="combobox"],[role="listbox"],[role="textbox"],[contenteditable]';
+  const neighborLabel=element=>{
+    let found='',unsafe=false;
+    for(let branch=element,depth=0;branch?.parentElement&&depth<4;branch=branch.parentElement,depth++){
+      const parent=branch.parentElement;
+      if(['body','html','main','form','fieldset','section','article','table'].includes(parent.localName)||parent.children.length>12)break;
+      const controls=parent.querySelectorAll(controlSelector);
+      if(controls.length!==1||controls[0]!==element)break;
+      const previous=branch.previousElementSibling;
+      if(!previous||!['label','div','span','p','strong','b','dt'].includes(previous.localName)||previous.matches(controlSelector)||previous.querySelector(controlSelector)||!visible(previous))continue;
+      // Do not export arbitrary text (which could contain private values).
+      const raw=String(previous.innerText??'').normalize('NFKC').trim();
+      if(raw.length>100)continue;
+      if(sensitive.test(raw)){unsafe=true;break;}
+      const text=raw.replace(/^[\s*＊]+|[\s*＊:：]+$/g,'').trim();
+      const known=neighborTerms.get(text);
+      if(!known)continue;
+      if(found&&found!==known)return {label:'',unsafe:false};
+      found=known;
+    }
+    return {label:found,unsafe};
+  };
   const describe=element=>{
     const tag=element.localName;
     const custom=customKind(element);
@@ -84,7 +117,9 @@ export async function scanPage(request = {}) {
     const autocomplete=clean(element.getAttribute('autocomplete'));
     const fieldset=nearestFieldset(element);
     const group=fieldset?labelText(fieldset.querySelector(':scope > legend')):'';
-    const label=clean(labelledBy||ariaLabel||labels.join(' ')||placeholder||name||domId);
+    const nearby=neighborLabel(element);
+    if(nearby.unsafe)return {skip:'sensitive'};
+    const label=clean(labelledBy||ariaLabel||labels.join(' ')||nearby.label||placeholder||name||domId);
     // Inspect full identifying attributes as well as truncated display text.
     const safety=[...labels,ariaLabel,labelledBy,name,domId,placeholder,autocomplete,group,
       element.getAttribute('name'),element.getAttribute('id'),element.getAttribute('placeholder'),

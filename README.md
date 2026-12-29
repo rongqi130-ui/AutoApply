@@ -1,11 +1,11 @@
 # AutoApply · AI 智能网申助手
 
-面向企业官网在线简历的个人填写助手，优先支持 Windows Chrome / Edge。当前版本为 **v0.1.0-rc.1 发布候选**，不是正式稳定版。
+面向企业官网在线简历的个人填写助手，优先支持 Windows Chrome / Edge。当前版本为 **v0.1.0-rc.2 发布候选**，不是正式稳定版。
 
 ## 安装候选版
 
 1. 登录 GitHub，进入本仓库 Actions，找到 A8 发布候选 PR 的通过运行。
-2. 下载 Artifacts 中的 AutoApply-0.1.0-rc.1，解压外层下载包，再解压内部 AutoApply-0.1.0-rc.1.zip。
+2. 下载 Artifacts 中的 AutoApply-0.1.0-rc.2，解压外层下载包，再解压内部 AutoApply-0.1.0-rc.2.zip。
 3. Chrome 打开 `chrome://extensions/`，Edge 打开 `edge://extensions/`。
 4. 启用开发者模式，选择加载已解压的扩展程序，选择直接包含 manifest.json 的目录。
 5. 固定 AutoApply 图标；首次使用先在资料管理页录入或导入资料。

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {scanPage} from '../extension/scanner.mjs';
+import {matchFields} from '../extension/matcher.mjs';
+import {newProfile} from '../extension/profile.mjs';
 
 test('A2 actual DOM scanner behavior in Chromium',{timeout:60000},async t=>{
   const browser=await chromium.launch({headless:true});
@@ -31,6 +33,36 @@ test('A2 actual DOM scanner behavior in Chromium',{timeout:60000},async t=>{
       result=await page.evaluate(scanPage);assert.equal(result.fields.length,2);
       assert.deepEqual(result.fields.map(f=>f.group),['项目一','项目二']);
       assert.notEqual(result.fields[0].scanId,result.fields[1].scanId);
+    });
+    await t.test('A8-R1 non-semantic visible recruitment labels in single-field wrappers',async()=>{
+      await page.setContent('<form><div class="item"><div class="caption">姓名<span>*</span></div><div class="control"><input placeholder="请输入"></div></div><div class="item"><div>手机号码 *</div><div><div><input></div></div></div><div class="item"><div>电子邮箱：</div><div><input type="email"></div></div><div class="item"><div>项目名称</div><div><input value="私有内容"></div></div></form>');
+      const result=await page.evaluate(scanPage);
+      assert.deepEqual(result.fields.map(f=>f.label),['姓名','手机号码','电子邮箱','项目名称']);
+      assert.equal(result.fields[3].hasValue,true);
+      assert.ok(!JSON.stringify(result).includes('私有内容'));
+      const profile=newProfile();profile.personal.name='虚构用户';profile.personal.phone='13800000000';profile.personal.email='test@example.com';
+      const rows=matchFields(result.fields,profile);
+      assert.deepEqual(rows.map(r=>r.status),['ready','ready','ready','existing']);
+      const response=await page.evaluate(scanPage,{action:'fill',token:result.token,choices:rows.filter(r=>r.status==='ready').map(r=>({scanId:r.field.scanId,value:r.value}))});
+      assert.deepEqual(response.results.map(r=>r.status),['filled','filled','filled']);
+      assert.equal(await page.locator('input').first().inputValue(),'虚构用户');
+      assert.equal(await page.locator('input').last().inputValue(),'私有内容');
+    });
+    await t.test('A8-R1 refuses ambiguous, hidden, private and sensitive neighboring text',async()=>{
+      await page.setContent('<form><div><div>姓名</div><div><input><input></div></div><div><div hidden>姓名</div><div><input></div></div><div><div>私有备注：示例私人信息</div><div><input></div></div><div><div>身份证号码 *</div><div><input></div></div><div><div>姓名</div><div><input aria-label="邮箱"></div></div></form>');
+      const result=await page.evaluate(scanPage);
+      assert.deepEqual(result.fields.map(f=>f.label),['','','','','邮箱']);
+      assert.equal(result.skipped.sensitive,1);
+      assert.ok(!JSON.stringify(result).includes('示例私人信息'));
+    });
+    await t.test('A8-R1 inferred label changes invalidate the fill preview',async()=>{
+      await page.setContent('<form><div><div id="caption">姓名</div><div><input></div></div></form>');
+      const result=await page.evaluate(scanPage);
+      assert.equal(result.fields[0].label,'姓名');
+      await page.locator('#caption').evaluate(el=>el.textContent='电子邮箱');
+      const response=await page.evaluate(scanPage,{action:'fill',token:result.token,choices:[{scanId:result.fields[0].scanId,value:'虚构姓名'}]});
+      assert.equal(response.results[0].status,'skipped');
+      assert.equal(await page.locator('input').inputValue(),'');
     });
     await t.test('result limits and read-only scan',async()=>{
       await page.setContent('<form>'+Array.from({length:260},(_,i)=>'<label>字段 '+i+'<input value="fixture"></label>').join('')+'<button type="submit">提交</button></form>');
