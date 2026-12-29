@@ -45,6 +45,26 @@ test('A6 isolated synthetic platform fixtures, not real website DOM',{timeout:60
       assert.equal(result.results[0].status,'filled');assert.equal(await page.locator('input').first().inputValue(),'虚构姓名');assert.equal(await page.locator('input').nth(2).inputValue(),'');
       await page.unroute(url);
     });
+    await t.test('RC4 visible labels are display-only, unknown controls can be located without writes',async()=>{
+      const url='https://jobs.bytedance.com/autoapply-rc4-fixture';
+      const markup='<input data-form-field-i18n-name="描述"><input data-form-field-i18n-name="作品链接"><div><div>起止时间*</div><input></div><div style="height:1800px"></div><input data-form-field-i18n-name="未知私有标识"><input data-form-field-i18n-name="学院" value="虚构已填">';
+      await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:markup}));await page.goto(url);
+      const scan=await page.evaluate(scanPage), rows=matchFields(scan.fields,mockProfile(),resolveAdapter(url));
+      assert.deepEqual(scan.fields.map(f=>f.label),['描述','作品链接','起止时间','','学院']);
+      assert.deepEqual(rows.map(r=>r.status),['manual','manual','manual','unmatched','existing']);
+      assert.ok(!JSON.stringify(scan).includes('未知私有标识'));assert.ok(!JSON.stringify(scan).includes('虚构已填'));
+      await page.evaluate(()=>{window.fixtureEvents=0;for(const event of ['focusin','input','change','click'])document.addEventListener(event,()=>window.fixtureEvents++);});
+      const unknown=scan.fields[3].scanId;
+      assert.equal((await page.evaluate(scanPage,{action:'locateField',token:'bad',scanId:unknown})).status,'stale');
+      assert.equal((await page.evaluate(scanPage,{action:'locateField',token:scan.token,scanId:unknown})).status,'located');
+      assert.ok(await page.evaluate(()=>scrollY>1000));assert.equal(await page.evaluate(()=>window.fixtureEvents),0);
+      await page.locator('input').nth(3).evaluate(el=>el.setAttribute('aria-label','姓名'));
+      assert.equal((await page.evaluate(scanPage,{action:'locateField',token:scan.token,scanId:unknown})).status,'stale');
+      const result=await page.evaluate(scanPage,{action:'fill',token:scan.token,choices:scan.fields.slice(0,3).map(f=>({scanId:f.scanId,value:'不得填写'}))});
+      assert.ok(result.results.every(r=>r.status==='skipped'));assert.deepEqual(await page.locator('input').evaluateAll(els=>els.slice(0,3).map(e=>e.value)),['','','']);
+      assert.equal((await page.evaluate(scanPage,{action:'locateField',token:scan.token,scanId:unknown})).status,'stale');
+      await page.unroute(url);
+    });
     await t.test('A8-R2 metadata from lookalike domains not trusted',async()=>{
       const url='https://jobs.bytedance.com.example.test/autoapply-fixture';
       await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<input data-form-field-i18n-name="姓名" data-form-field-id="name">'}));

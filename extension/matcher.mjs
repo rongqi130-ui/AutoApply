@@ -65,6 +65,7 @@ export function matchFields(fields,profile,adapter=null){
   const rows=fields.map(field=>{
     const row={field,status:'unmatched',reason:'无可靠字段匹配'};
     if(field.hasValue)return {...row,status:'existing',reason:'已有内容，不覆盖'};
+    if(field.manualOnly)return {...row,status:'manual',reason:'已识别名称，需确认分组或控件含义后手动填写'};
     if(!fillTypes.has(field.type))return {...row,status:'manual',reason:'该控件需手动填写'};
     const group=scopeOf(field.group);
     const hints=[field.label,field.ariaLabel,field.placeholder,field.name,field.domId].map(norm).filter(Boolean);
@@ -102,7 +103,7 @@ export function applyAiSuggestions(rows,profile,suggestions){
   const map=new Map(suggestions.map(s=>[s.fieldId,s]));
   const groups=indexGroups(rows.map(r=>r.field));
   const candidates=rows.map(row=>{
-    if(row.status!=='unmatched')return row;
+    if(row.status!=='unmatched'||row.field.manualOnly)return row;
     const suggestion=map.get(row.field.scanId);
     if(!suggestion||suggestion.confidence<0.85||used.has(suggestion.key))return row;
     const rule=rules.find(([scope,key])=>scope+'.'+key===suggestion.key);

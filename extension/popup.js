@@ -24,13 +24,15 @@ function sync(){
   aiPreview.disabled=busy||!preview||!preview.config?.enabled||!preview.rows.some(r=>r.status==='unmatched')||Boolean(pendingAi);
   aiSend.disabled=busy||!pendingAi;aiCancel.disabled=busy;
   for(const input of fields.querySelectorAll('input[type="checkbox"]'))input.disabled=busy;
-  for(const button of attachmentList.querySelectorAll('button'))button.disabled=busy||!preview||Boolean(pendingAi);
+  for(const button of [...attachmentList.querySelectorAll('button'),...fields.querySelectorAll('button')])button.disabled=busy||!preview||Boolean(pendingAi);
 }
 function hideAiReview(){pendingAi=null;aiReview.hidden=true;$('aiPayload').textContent='';}
 function clearResults(){hideAiReview();preview=null;platform.hidden=true;summary.hidden=true;toolbar.hidden=true;fields.replaceChildren();attachmentList.replaceChildren();attachmentPanel.hidden=true;diagnostics.hidden=true;sync();}
 function render(rows,skipped,truncated,allowSelection){
   fields.replaceChildren();
   summary.hidden=false;summary.textContent='已识别 '+rows.length+' 个字段 · 可填写 '+rows.filter(canSelect).length+' 个 · 排除 '+skipped+' 个'+(truncated?' · 达到扫描上限':'');
+  const count=status=>rows.filter(r=>r.status===status).length;
+  summary.append(create('div','field-meta','未命名 '+rows.filter(r=>!r.field.label).length+' · 已有 '+count('existing')+' · 已填 '+count('filled')+' · 手动 '+count('manual')+' · 缺资料 '+count('missing')+' · 未匹配 '+count('unmatched')+' · 待确认 '+count('ambiguous')));
   toolbar.hidden=!allowSelection;
   for(const row of rows){
     const li=create('li');
@@ -42,6 +44,9 @@ function render(rows,skipped,truncated,allowSelection){
     const meta=[row.field.type,row.field.group,row.field.frameDepth?'iframe':'',row.field.shadowDepth?'Shadow DOM':'',row.field.required?'必填':''].filter(Boolean).join(' · ');
     main.append(create('div','field-meta',meta),create('div','reason',row.reason));
     if(allowSelection&&canSelect(row))main.append(create('div','value-preview',row.value));
+    if(allowSelection&&(!row.field.label||['manual','unmatched','ambiguous','missing'].includes(row.status))){
+      const button=create('button','locate-field','定位字段');button.type='button';button.addEventListener('click',()=>locateField(row.field.scanId));main.append(button);
+    }
     li.append(main,create('span','state '+row.status,statuses[row.status]||'待确认'));fields.append(li);
   }
   renderAttachments();sync();
@@ -62,6 +67,18 @@ function renderAttachments(){
     button.addEventListener('click',()=>locateAttachment(item.attachmentId));
     row.append(main,button);attachmentList.append(row);
   }
+}
+async function locateField(scanId){
+  if(!preview||busy||pendingAi)return;
+  const snapshot=preview;busy=true;sync();
+  try{
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    if(tab?.id!==snapshot.tabId)throw new Error('tab changed');
+    const [injection]=await chrome.scripting.executeScript({target:{tabId:tab.id,documentIds:[snapshot.documentId]},func:scanPage,args:[{action:'locateField',token:snapshot.token,scanId}]});
+    if(injection?.result?.status!=='located')throw new Error('stale field');
+    window.close();
+  }catch{setStatus('字段已变化或不可访问，请重新扫描。',true);}
+  finally{busy=false;sync();}
 }
 async function locateAttachment(attachmentId){
   if(!preview||busy||pendingAi)return;
@@ -96,7 +113,7 @@ scan.addEventListener('click',async()=>{
     const skipped=Object.values(result.skipped).reduce((a,b)=>a+b,0);
     preview={tabId:tab.id,documentId:injection.documentId,token:result.token,rows,profile,config,adapterId:adapter.id,skipped,truncated:result.truncated,attachments:Array.isArray(result.attachments)?result.attachments:[],diagnostics:result.diagnostics};
     render(rows,skipped,result.truncated,true);
-    setStatus(rows.some(r=>r.status==='ready')?'请核对拟填内容并选择字段。':preview.attachments.length?'发现附件控件，请在网页中自行选择文件。':'未找到可可靠匹配的字段，请检查资料库或手动填写。');
+    setStatus(rows.some(r=>r.status==='ready')?'请核对拟填内容并选择字段。':preview.attachments.length?'发现附件控件，请在网页中自行选择文件。':'本轮无可直接填写的字段。请查看分类统计，缺资料请补充，未命名或手动字段可定位检查。');
   }catch{clearResults();setStatus('扫描或资料读取失败，请检查资料库并重新打开扩展。',true);}
   finally{busy=false;sync();}
 });
@@ -156,7 +173,7 @@ fill.addEventListener('click',async()=>{
     });
     render(rows,snapshot.skipped,snapshot.truncated,false);
     const ok=result.results.filter(r=>r.status==='filled').length;
-    setStatus('回读成功 '+ok+' 个，跳过或失败 '+(choices.length-ok)+' 个。请核对网页，不会自动提交。');
+    setStatus('回读成功 '+ok+' 个，跳过或失败 '+(choices.length-ok)+' 个。请核对网页；如需定位剩余字段，请重新扫描。不会自动提交。');
   }catch{clearResults();setStatus('页面已变化或权限失效。可能已部分写入，请检查页面并重新扫描。',true);}
   finally{busy=false;sync();}
 });

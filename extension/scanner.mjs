@@ -79,6 +79,10 @@ export async function scanPage(request = {}) {
     '技能名称','专业技能名称','技能说明','熟练程度','证书名称','颁发机构','发证机构','取得年月','获得日期','证书日期',
     '求职岗位','意向岗位','申请职位','目标岗位','意向城市','期望工作城市','工作地点','可到岗时间','可到岗日期','到岗日期','到岗时间','入职时间','最早到岗时间','可实习时长','实习时长','实习周期','期望薪资','期望工资','自我评价','个人总结','个人简介','自我介绍'
   ].map(text=>[text,text]));
+  // Exact visible labels seen on the real resume page, but their mapping or
+  // repeat-entry context is not established. Display only; never auto-fill.
+  const siteManualTerms=new Set(['期望工作地点','学历类型','学院','实验室','领域方向','导师','起止时间','描述','作品链接','作品附件','语言','精通程度','社交平台','URL / ID','URL/ID']);
+  const officialSite=element=>{const url=element.ownerDocument.location;return Boolean(url&&url.protocol==='https:'&&!url.port&&['jobs.bytedance.com','bytedance.jobs.feishu.cn'].includes(url.hostname));};
   const controlSelector='input,textarea,select,button,[role="combobox"],[role="listbox"],[role="textbox"],[contenteditable]';
   const neighborLabel=element=>{
     let found='',unsafe=false;
@@ -94,7 +98,7 @@ export async function scanPage(request = {}) {
       if(raw.length>100)continue;
       if(sensitive.test(raw)){unsafe=true;break;}
       const text=raw.replace(/^[\s*＊]+|[\s*＊:：]+$/g,'').trim();
-      const known=neighborTerms.get(text);
+      const known=officialSite(element)&&siteManualTerms.has(text)?text:neighborTerms.get(text);
       if(!known)continue;
       if(found&&found!==known)return {label:'',unsafe:false};
       found=known;
@@ -106,13 +110,12 @@ export async function scanPage(request = {}) {
   // data-form-field-id="name", but an empty HTML label and no name/id.
   // Trust only known static labels on the exact official HTTPS host.
   const siteMetadata=element=>{
-    const url=element.ownerDocument.location;
-    if(!url||url.protocol!=='https:'||url.port||!['jobs.bytedance.com','bytedance.jobs.feishu.cn'].includes(url.hostname))return {label:'',unsafe:false};
+    if(!officialSite(element))return {label:'',unsafe:false};
     const meta=['data-form-field-i18n-name','data-form-field-name','data-form-field-id'].map(key=>String(element.getAttribute(key)??''));
     const unsafe=meta.some(raw=>sensitive.test(raw)||/(?:id[_ .-]?(?:card|number|no)|identity|passport|document[_ .-]?number|credential)/i.test(raw));
     const text=meta[0].normalize('NFKC').replace(/^[\s*＊]+|[\s*＊:：]+$/g,'').trim();
     // Never export raw custom attribute values: they may contain identifiers or personal data.
-    return {label:text.length<=100?(neighborTerms.get(text)||''):'',unsafe};
+    return {label:text.length<=100?(siteManualTerms.has(text)?text:neighborTerms.get(text)||''):'',unsafe};
   };
   const describe=element=>{
     const tag=element.localName;
@@ -134,6 +137,7 @@ export async function scanPage(request = {}) {
     if(site.unsafe||nearby.unsafe)return {skip:'sensitive'};
     const semantic=labelledBy||ariaLabel||labels.join(' ');
     const label=clean(semantic||site.label||nearby.label||placeholder||name||domId);
+    const manualOnly=officialSite(element)&&[site.label,nearby.label,semantic].some(text=>siteManualTerms.has(text.normalize('NFKC').replace(/^[\s*＊]+|[\s*＊:：]+$/g,'').trim()));
     const labelSource=!semantic&&site.label?'platform-metadata':!semantic&&nearby.label?'adjacent-label':'';
     // Inspect full identifying attributes as well as truncated display text.
     const safety=[...labels,ariaLabel,labelledBy,name,domId,placeholder,autocomplete,group,
@@ -142,11 +146,21 @@ export async function scanPage(request = {}) {
     if(sensitive.test(safety)||/(?:^|\s)(?:cc-[\w-]+|current-password|new-password|one-time-code)(?:\s|$)/i.test(autocomplete))return {skip:'sensitive'};
     // Never return existing field values, option values, DOM HTML or cookies.
     const hasValue=custom?null:type==='file'?Boolean(element.files?.length):type==='radio'||type==='checkbox'?element.checked:tag==='select'?Array.from(element.selectedOptions).some(option=>option.value.trim()!==''):String(element.value??'').trim()!=='';
-    return {field:{label,...(labelSource?{labelSource}:{}),name,domId,placeholder,ariaLabel,group,autocomplete,type,tag,required:Boolean(element.required||element.getAttribute('aria-required')==='true'),hasValue:custom?null:Boolean(hasValue),...contextOf(element),...(type==='file'?{accept:clean(element.getAttribute('accept')),multiple:element.multiple}:{})}};
+    return {field:{label,...(labelSource?{labelSource}:{}),...(manualOnly?{manualOnly:true}:{}),name,domId,placeholder,ariaLabel,group,autocomplete,type,tag,required:Boolean(element.required||element.getAttribute('aria-required')==='true'),hasValue:custom?null:Boolean(hasValue),...contextOf(element),...(type==='file'?{accept:clean(element.getAttribute('accept')),multiple:element.multiple}:{})}};
   };
   const stateKey='__autoapplyScanStateV3';
   const sameContext=record=>topReachable(record.element)&&record.element.ownerDocument===record.ownerDocument&&record.element.getRootNode()===record.root&&nearestFieldset(record.element)===record.groupElement;
   const makeRecord=(element,field)=>({element,ownerDocument:element.ownerDocument,root:element.getRootNode(),groupElement:nearestFieldset(element),fingerprint:JSON.stringify(field)});
+  if(request?.action==='locateField'){
+    const state=globalThis[stateKey];
+    if(!state||typeof request.token!=='string'||state.token!==request.token||state.href!==location.href)return {status:'stale'};
+    const record=state.records.get(request.scanId);
+    if(!record||!sameContext(record))return {status:'stale'};
+    const current=describe(record.element).field;
+    if(!current||JSON.stringify(current)!==record.fingerprint)return {status:'stale'};
+    // Read-only positioning: no focus, clicks, value writes or form events.
+    try{record.element.scrollIntoView({block:'center',inline:'nearest'});return {status:'located'};}catch{return {status:'failed'};}
+  }
   if(request?.action==='locateAttachment'){
     const state=globalThis[stateKey];
     if(!state||state.token!==request.token||state.href!==location.href)return {status:'stale'};
@@ -175,7 +189,7 @@ export async function scanPage(request = {}) {
       if(!sameContext(record)){recordResult('skipped','字段或所属页面分组已变化');continue;}
       const current=describe(element).field;
       if(!current||JSON.stringify(current)!==record.fingerprint||current.hasValue){recordResult('skipped','字段已变化或已有内容');continue;}
-      if(!fillTypes.has(current.type)){recordResult('skipped','此类型需手动填写');continue;}
+      if(current.manualOnly||!fillTypes.has(current.type)){recordResult('skipped','此类型需手动填写');continue;}
       let requested=choice.value;
       if(current.type==='select-one'){
         const target=normalize(requested);
