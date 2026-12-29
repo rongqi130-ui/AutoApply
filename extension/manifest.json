@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "AutoApply 智能网申助手",
+  "version": "0.1.0",
+  "description": "本地优先的网申资料管理与辅助填写工具",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "options_page": "options.html",
+  "action": {
+    "default_title": "AutoApply 智能网申助手",
+    "default_popup": "popup.html"
+  },
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "version_name": "0.1.0-rc.4"
+}

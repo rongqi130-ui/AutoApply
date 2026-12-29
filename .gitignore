@@ -1,0 +1,34 @@
+# Local personal data and exports
+profile*.json
+autoapply-profile*.json
+autoapply-applications*.json
+!profile.example.json
+!profile.fixture.json
+private/
+data/
+exports/
+resumes/
+attachments/
+.env
+.env.*
+!.env.example
+*.local.json
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Dependencies and builds
+node_modules/
+dist/
+build/
+coverage/
+.venv/
+__pycache__/
+*.pyc
+
+# Local editor/config
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
