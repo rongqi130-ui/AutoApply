@@ -1,6 +1,7 @@
 # Local personal data and exports
 profile*.json
 autoapply-profile*.json
+autoapply-applications*.json
 !profile.example.json
 !profile.fixture.json
 private/
