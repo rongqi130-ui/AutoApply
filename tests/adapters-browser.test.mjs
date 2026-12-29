@@ -29,6 +29,35 @@ test('A6 isolated synthetic platform fixtures, not real website DOM',{timeout:60
         await page.unroute(url);
       }
     });
+    await t.test('A8-R2 real observed metadata shape on exact ByteDance host; no form values exposed',async()=>{
+      const url='https://jobs.bytedance.com/autoapply-metadata-fixture';
+      const markup='<form><div><div>姓名*</div><div><label class="ud__input-input-wrap"><div><div><div><input class="ud__native-input" options="" data-form-field-id="name" data-form-field-name="name" data-form-field-i18n-name="姓名" bordered="normal" value=""></div></div></div></label></div></div><div><input data-form-field-i18n-name="手机号码" value="已填入的虚构值"></div><div><input data-form-field-i18n-name="个人证件" data-form-field-id="identityNumber"></div><div><input data-form-field-i18n-name="未知私有标识" data-form-field-id="private-fixture-id"></div><div><input aria-label="邮箱" data-form-field-i18n-name="姓名"></div></form>';
+      await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:markup}));
+      await page.goto(url);
+      const scan=await page.evaluate(scanPage);
+      assert.deepEqual(scan.fields.map(f=>f.label),['姓名','手机号码','','邮箱']);
+      assert.equal(scan.fields[0].labelSource,'platform-metadata');assert.equal(scan.skipped.sensitive,1);
+      assert.ok(!JSON.stringify(scan).includes('private-fixture-id'));assert.ok(!JSON.stringify(scan).includes('未知私有标识'));assert.ok(!JSON.stringify(scan).includes('已填入的虚构值'));
+      const profile=mockProfile();profile.personal.name='虚构姓名';
+      const rows=matchFields(scan.fields,profile,resolveAdapter(url));
+      assert.deepEqual(rows.map(r=>r.status),['ready','existing','unmatched','missing']);
+      const result=await page.evaluate(scanPage,{action:'fill',token:scan.token,choices:[{scanId:rows[0].field.scanId,value:rows[0].value}]});
+      assert.equal(result.results[0].status,'filled');assert.equal(await page.locator('input').first().inputValue(),'虚构姓名');assert.equal(await page.locator('input').nth(2).inputValue(),'');
+      await page.unroute(url);
+    });
+    await t.test('A8-R2 metadata from lookalike domains not trusted',async()=>{
+      const url='https://jobs.bytedance.com.example.test/autoapply-fixture';
+      await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<input data-form-field-i18n-name="姓名" data-form-field-id="name">'}));
+      await page.goto(url);const scan=await page.evaluate(scanPage);assert.equal(scan.fields[0].label,'');assert.equal(scan.fields[0].labelSource,undefined);await page.unroute(url);
+    });
+    await t.test('A8-R2 metadata changes invalidate a prior preview',async()=>{
+      const url='https://jobs.bytedance.com/autoapply-metadata-change';
+      await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<input data-form-field-i18n-name="姓名" data-form-field-id="name">'}));
+      await page.goto(url);const scan=await page.evaluate(scanPage);
+      await page.locator('input').evaluate(el=>el.setAttribute('data-form-field-i18n-name','个人证件'));
+      const result=await page.evaluate(scanPage,{action:'fill',token:scan.token,choices:[{scanId:scan.fields[0].scanId,value:'虚构姓名'}]});assert.equal(result.results[0].status,'skipped');assert.equal(await page.locator('input').inputValue(),'');
+      await page.unroute(url);
+    });
     await t.test('custom widgets identified but never written or read for values',async()=>{
       await page.setContent('<label for="native">学校</label><input id="native" role="combobox" value="私有已填项"><div role="listbox" aria-label="学历">私有列表内容</div><div contenteditable="true" aria-label="项目描述">私有富文本</div><div role="textbox" aria-label="身份证号码"></div><div role="combobox" style="display:none" aria-label="隐藏"></div><label>专业<input id="major"></label>');
       const scan=await page.evaluate(scanPage);

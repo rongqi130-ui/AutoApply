@@ -4,6 +4,7 @@ import {readProfile} from './profile.mjs';
 import {resolveAdapter,adapterStatus} from './adapters.mjs';
 import {readAiConfig,readAiKey,permissionOrigin,buildAiPayload,requestAiSuggestions} from './ai.mjs';
 const $=id=>document.getElementById(id);
+$('version').textContent=chrome.runtime.getManifest().version_name||chrome.runtime.getManifest().version;
 const scan=$('scan'),open=$('open'),status=$('status'),summary=$('summary'),fields=$('fields'),fill=$('fill'),selectAll=$('selectAll'),toolbar=$('toolbar'),selectedCount=$('selectedCount');
 const aiSettings=$('aiSettings'),aiPreview=$('aiPreview'),aiReview=$('aiReview'),aiSend=$('aiSend'),aiCancel=$('aiCancel');
 const platform=$('platform');

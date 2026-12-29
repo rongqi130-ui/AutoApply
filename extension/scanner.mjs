@@ -2,7 +2,7 @@
 export async function scanPage(request = {}) {
   const MAX_FIELDS=250, MAX_CANDIDATES=3000, MAX_TEXT=160, MAX_ATTACHMENTS=40, MAX_NODES=20000;
   const types=new Set(['text','email','tel','url','number','date','month','datetime-local','week','time','radio','checkbox','file']);
-  const sensitive=/(密码|口令|验证码|校验码|动态码|短信码|身份证|证件号码|银行卡|安全码|支付密码|护照号码|同意|已阅读|协议条款|隐私政策|password|passcode|captcha|one.?time.?code|verification.?code|sms.?code|credit.?card|card.?number|cvv|cvc|social.?security|identity.?number|passport.?number|\botp\b|\bconsent\b|\bterms\b|privacy.?policy)/i;
+  const sensitive=/(密码|口令|验证码|校验码|动态码|短信码|身份证|个人证件|证件号码|证件号|银行卡|安全码|支付密码|护照号码|同意|已阅读|协议条款|隐私政策|password|passcode|captcha|one.?time.?code|verification.?code|sms.?code|credit.?card|card.?number|cvv|cvc|social.?security|identity.?number|passport.?number|\botp\b|\bconsent\b|\bterms\b|privacy.?policy)/i;
   const clean=value=>String(value??'').replace(/\s+/g,' ').trim().slice(0,MAX_TEXT);
   const labelText=node=>{
     if(!node)return '';
@@ -101,6 +101,19 @@ export async function scanPage(request = {}) {
     }
     return {label:found,unsafe};
   };
+  // Observed on the real ByteDance resume editor: the native input has
+  // data-form-field-i18n-name="姓名", data-form-field-name="name",
+  // data-form-field-id="name", but an empty HTML label and no name/id.
+  // Trust only known static labels on the exact official HTTPS host.
+  const siteMetadata=element=>{
+    const url=element.ownerDocument.location;
+    if(!url||url.protocol!=='https:'||url.port||!['jobs.bytedance.com','bytedance.jobs.feishu.cn'].includes(url.hostname))return {label:'',unsafe:false};
+    const meta=['data-form-field-i18n-name','data-form-field-name','data-form-field-id'].map(key=>String(element.getAttribute(key)??''));
+    const unsafe=meta.some(raw=>sensitive.test(raw)||/(?:id[_ .-]?(?:card|number|no)|identity|passport|document[_ .-]?number|credential)/i.test(raw));
+    const text=meta[0].normalize('NFKC').replace(/^[\s*＊]+|[\s*＊:：]+$/g,'').trim();
+    // Never export raw custom attribute values: they may contain identifiers or personal data.
+    return {label:text.length<=100?(neighborTerms.get(text)||''):'',unsafe};
+  };
   const describe=element=>{
     const tag=element.localName;
     const custom=customKind(element);
@@ -117,9 +130,11 @@ export async function scanPage(request = {}) {
     const autocomplete=clean(element.getAttribute('autocomplete'));
     const fieldset=nearestFieldset(element);
     const group=fieldset?labelText(fieldset.querySelector(':scope > legend')):'';
-    const nearby=neighborLabel(element);
-    if(nearby.unsafe)return {skip:'sensitive'};
-    const label=clean(labelledBy||ariaLabel||labels.join(' ')||nearby.label||placeholder||name||domId);
+    const site=siteMetadata(element),nearby=neighborLabel(element);
+    if(site.unsafe||nearby.unsafe)return {skip:'sensitive'};
+    const semantic=labelledBy||ariaLabel||labels.join(' ');
+    const label=clean(semantic||site.label||nearby.label||placeholder||name||domId);
+    const labelSource=!semantic&&site.label?'platform-metadata':!semantic&&nearby.label?'adjacent-label':'';
     // Inspect full identifying attributes as well as truncated display text.
     const safety=[...labels,ariaLabel,labelledBy,name,domId,placeholder,autocomplete,group,
       element.getAttribute('name'),element.getAttribute('id'),element.getAttribute('placeholder'),
@@ -127,7 +142,7 @@ export async function scanPage(request = {}) {
     if(sensitive.test(safety)||/(?:^|\s)(?:cc-[\w-]+|current-password|new-password|one-time-code)(?:\s|$)/i.test(autocomplete))return {skip:'sensitive'};
     // Never return existing field values, option values, DOM HTML or cookies.
     const hasValue=custom?null:type==='file'?Boolean(element.files?.length):type==='radio'||type==='checkbox'?element.checked:tag==='select'?Array.from(element.selectedOptions).some(option=>option.value.trim()!==''):String(element.value??'').trim()!=='';
-    return {field:{label,name,domId,placeholder,ariaLabel,group,autocomplete,type,tag,required:Boolean(element.required||element.getAttribute('aria-required')==='true'),hasValue:custom?null:Boolean(hasValue),...contextOf(element),...(type==='file'?{accept:clean(element.getAttribute('accept')),multiple:element.multiple}:{})}};
+    return {field:{label,...(labelSource?{labelSource}:{}),name,domId,placeholder,ariaLabel,group,autocomplete,type,tag,required:Boolean(element.required||element.getAttribute('aria-required')==='true'),hasValue:custom?null:Boolean(hasValue),...contextOf(element),...(type==='file'?{accept:clean(element.getAttribute('accept')),multiple:element.multiple}:{})}};
   };
   const stateKey='__autoapplyScanStateV3';
   const sameContext=record=>topReachable(record.element)&&record.element.ownerDocument===record.ownerDocument&&record.element.getRootNode()===record.root&&nearestFieldset(record.element)===record.groupElement;
