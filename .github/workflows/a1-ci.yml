@@ -61,7 +61,7 @@ jobs:
       - run: python tools/package_extension.py
       - name: Extract release package into isolated test workspace
         run: |
-          python -m zipfile -e dist/AutoApply-0.1.0-rc.4.zip dist/smoke/extension
+          python -m zipfile -e dist/AutoApply-0.1.0-rc.5.zip dist/smoke/extension
           cp -r tests dist/smoke/tests
       - working-directory: dist/smoke
         run: node --test tests/profile-browser.test.mjs tests/scanner-browser.test.mjs tests/fill-browser.test.mjs tests/dynamic-browser.test.mjs tests/adapters-browser.test.mjs tests/applications-browser.test.mjs
@@ -94,9 +94,9 @@ jobs:
       - run: python tools/package_extension.py
       - uses: actions/upload-artifact@v4
         with:
-          name: AutoApply-0.1.0-rc.4
+          name: AutoApply-0.1.0-rc.5
           path: |
-            dist/AutoApply-0.1.0-rc.4.zip
+            dist/AutoApply-0.1.0-rc.5.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30

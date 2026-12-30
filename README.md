@@ -1,23 +1,23 @@
 # AutoApply · AI 智能网申助手
 
-面向企业官网在线简历的个人填写助手，优先支持 Windows Chrome / Edge。当前版本为 **v0.1.0-rc.4（首个可用测试版）**，经用户实际使用确认总体可用后获准合并 main；不是正式稳定版。
+面向企业官网在线简历的个人填写助手，优先支持 Windows Chrome / Edge。当前版本为 **v0.1.0-rc.5（飞书招聘适配测试候选）**，待官网复验；main 的已批准测试版仍为 RC4，合并前不宣称 RC5 已通过现场验收。
 
 ## 安装测试版
 
-1. 登录 GitHub，进入本仓库 [Actions](https://github.com/rongqi130-ui/AutoApply/actions)，选择 main 分支最新通过的 Extension verification 运行；候选版已验证的 [RC4 安装包](https://github.com/rongqi130-ui/AutoApply/actions/runs/52530910182/artifacts/18147657962) 亦可使用（artifact 有效期 30 天）。
-2. 下载 Artifacts 中的 AutoApply-0.1.0-rc.4，解压外层下载包，再解压内部 AutoApply-0.1.0-rc.4.zip。
+1. 登录 GitHub，进入本仓库 [Actions](https://github.com/rongqi130-ui/AutoApply/actions)，选择对应测试候选 PR 的 Extension verification 通过运行；RC5 从对应 PR 的通过运行取得，artifact 有效期 30 天。
+2. 下载 Artifacts 中的 AutoApply-0.1.0-rc.5，解压外层下载包，再解压内部 AutoApply-0.1.0-rc.5.zip。
 3. Chrome 打开 `chrome://extensions/`，Edge 打开 `edge://extensions/`。
 4. 启用开发者模式，选择加载已解压的扩展程序，选择直接包含 manifest.json 的目录。
 5. 固定 AutoApply 图标；首次使用先在资料管理页录入或导入资料。
 
-也可从 main 分支下载源代码，解压后加载 extension 目录；无需等待或依赖临时 artifact。更新时先备份资料及投递记录，在原扩展目录替换文件后重新加载，不要先卸载。详见 [A8 安装和验收](docs/A8-release.md)。
+也可从 RC5 候选 PR 的分支下载源代码（main 仍是 RC4），解压后加载 extension 目录；无需等待或依赖临时 artifact。更新时先备份资料及投递记录，在原扩展目录替换文件后重新加载，不要先卸载。详见 [A8 安装和验收](docs/A8-release.md)。
 
 ## 主要功能
 - 本地资料管理、教育经历、项目经历、技能及证书、求职意向，JSON 导入导出。
 - 当前网页扫描、字段匹配、人工预览与选择；仅按用户指令填写，不覆盖已有内容。
 - 同源 iframe、开放 Shadow DOM、重复经历保守匹配、附件和未匹配字段定位、分类统计；复杂控件仍需手动处理。
 - 可选 AI 语义匹配，默认关闭；仅在确认后发送经审阅的字段标签，不默认发送简历内容。
-- 字节跳动、阿里巴巴、京东公开招聘域名识别及通用别名；字节跳动真实页面基础填写已获用户确认，其他官网以及全部字段尚待验证。
+- 字节跳动、阿里巴巴、京东公开招聘域名识别及通用别名；新增飞书招聘租户域名独立模式，识别实际观察到的 project[n].name/role/link/desc；字节跳动专用入口继续优先，其他官网及实际多项目仍待复验。
 - 本地投递记录 CRUD、筛选、排序及 JSON 导入导出。
 
 ## 隐私与限制
@@ -35,6 +35,6 @@
 ## 开发及验收
 - A0–A7 已实现，A8 集成、打包并进入测试版；详情见 docs/。
 - 自动化 CI：Node 单元、Chromium MV3 和打包校验；候选 ZIP 通过校验后由 Actions 提供。
-- RC4 候选 CI 5/5 通过，用户确认实际使用总体可用；完整跨网站、复杂项目经历及实际 AI 提供者仍需后续验收；不自动发布至浏览器商店。
+- RC4 历史候选 CI 5/5 通过，用户确认实际使用总体可用；RC5 需独立自动化与现场复验。完整跨网站、复杂项目经历及实际 AI 提供者仍需后续验收；不自动发布至浏览器商店。
 
 本地打包（Python 3.10+，无第三方库）：`python tools/package_extension.py`。输出至 dist/，含 SHA256SUMS.txt。

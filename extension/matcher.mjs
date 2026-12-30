@@ -60,9 +60,57 @@ function numberedSource(field,scope,source,groups){
   }
   return source.length===1?{entry:source[0],index:1}:source.length===0?{entry:null}:{invalid:true};
 }
+// Feishu: the real resume editor exposes project[0].name/role/link/desc.
+// Only these observed keys and explicit zero-based indices are eligible.
+// Dates and other widget shapes require separate evidence and verification.
+const projectKeys={name:'name',role:'role',link:'url',desc:'description'};
+const projectLabels={name:['项目名称','项目名','项目标题','project name','project title'],role:['项目角色','担任角色','角色','project role'],url:['项目链接','项目地址','project url','project link'],description:['描述','项目描述','项目介绍','项目经历描述','项目概述','项目详情','description','project description']};
+function feishuProjectId(field){
+  const match=String(field.domId??'').match(/^project\[(0|[1-9]\d?)\]\.(name|role|link|desc)$/);
+  return match?{index:Number(match[1]),key:projectKeys[match[2]],id:match[0]}:null;
+}
+function feishuProjectConflict({field,hint}){
+  const validLabels=new Set([...projectLabels[hint.key],hint.id].map(norm));
+  const named=String(field.name??'');
+  const groupScope=scopeOf(field.group),ordinal=groupOrdinal(field);
+  return Boolean((field.label&&!validLabels.has(norm(field.label)))||(field.ariaLabel&&!validLabels.has(norm(field.ariaLabel)))||(/^project\[/.test(named)&&named!==hint.id)||(groupScope&&groupScope!=='projects')||(ordinal&&ordinal.index!==hint.index+1));
+}
+function feishuProjectRows(fields,profile,adapter){
+  if(adapter?.id!=='feishu')return new Map();
+  const indexed=fields.map(field=>({field,hint:feishuProjectId(field)}));
+  const rows=new Map();
+  const groups=new Map();
+  for(const item of indexed)if(item.hint){const index=item.hint.index;if(!groups.has(index))groups.set(index,[]);groups.get(index).push(item);}
+  for(const {field,hint} of indexed){
+    const row={field,status:'ambiguous',reason:'飞书项目编号或字段语义冲突，需人工确认'};
+    if(!hint){
+      if(/^project\[/.test(String(field.domId??'')))rows.set(field.scanId,field.hasValue?{...row,status:'existing',reason:'已有内容，不覆盖'}:{...row,status:'manual',reason:'飞书未验证的项目控件，需手动填写'});
+      continue;
+    }
+    const group=groups.get(hint.index),source=profile.projects;
+    const label=projectLabels[hint.key][0];
+    const display={...field,label:field.label&&norm(field.label)!==norm(hint.id)?field.label:label};
+    const safeRow={...row,field:display};
+    if(field.hasValue){rows.set(field.scanId,{...safeRow,status:'existing',reason:'已有内容，不覆盖'});continue;}
+    if(field.manualOnly||!['text','textarea','url'].includes(field.type)||field.frameDepth||field.shadowDepth){rows.set(field.scanId,{...safeRow,status:'manual',reason:'该项目控件需手动填写'});continue;}
+    // Duplicate IDs, existing project titles, or out-of-range records must not
+    // silently mix two projects. A name control anchors every eligible group.
+    const distinct=new Set(group.map(x=>x.hint.id));
+    const anchor=group.find(x=>x.hint.key==='name');
+    const ambiguous=distinct.size!==group.length||!anchor||anchor.field.hasValue||anchor.field.manualOnly||anchor.field.type!=='text'||hint.index>=source.length||!source[hint.index]?.name?.trim()||group.some(x=>x.field.frameDepth||x.field.shadowDepth||feishuProjectConflict(x));
+    if(ambiguous){rows.set(field.scanId,{...safeRow,reason:anchor?.field.hasValue?'项目名称已有内容，无法验证与资料库序号一致，请手动核对填写':'项目编号、名称锚点或资料范围不明确，需人工确认'});continue;}
+    const entry=source[hint.index],value=entry?.[hint.key],canonical='projects.'+hint.key;
+    if(typeof value!=='string'||!value.trim()){rows.set(field.scanId,{...safeRow,status:'missing',reason:'资料库中缺少对应内容'});continue;}
+    if(!compatible(field,value,canonical)){rows.set(field.scanId,{...safeRow,status:'manual',reason:'资料格式与控件类型不兼容'});continue;}
+    rows.set(field.scanId,{field:display,status:'ready',reason:'飞书项目第 '+(hint.index+1)+' 条 → 资料库第 '+(hint.index+1)+' 条，请核对顺序',sourceKey:source.length>1?'projects.'+entry.id+'.'+hint.key:canonical,value});
+  }
+  return rows;
+}
 export function matchFields(fields,profile,adapter=null){
   const groups=indexGroups(fields);
+  const indexedRows=feishuProjectRows(fields,profile,adapter);
   const rows=fields.map(field=>{
+    const indexed=indexedRows.get(field.scanId);if(indexed)return indexed;
     const row={field,status:'unmatched',reason:'无可靠字段匹配'};
     if(field.hasValue)return {...row,status:'existing',reason:'已有内容，不覆盖'};
     if(field.manualOnly)return {...row,status:'manual',reason:'已识别名称，需确认分组或控件含义后手动填写'};

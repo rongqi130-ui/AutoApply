@@ -1,4 +1,4 @@
-// Domain registry, not a guarantee of real-site compatibility. Exact HTTPS host only.
+// Domain registry; an HTTPS platform match is not a guarantee of form compatibility.
 const freezeAliases=aliases=>Object.freeze(Object.fromEntries(Object.entries(aliases).map(([key,values])=>[key,Object.freeze([...values])])));
 const common={
   'personal.name':['中文姓名','真实姓名（中文）','candidateName'],
@@ -23,13 +23,16 @@ const adapters=Object.freeze([
   make('jd','京东',['campus.jd.com'],{'personal.phone':[...common['personal.phone'],'联系手机'],'education.end':[...common['education.end'],'毕业年月（预计）']})
 ]);
 export const GENERIC_ADAPTER=Object.freeze({id:'generic',name:'通用网页',version:1,hosts:Object.freeze([]),aliases:Object.freeze({}),verification:'generic'});
+export const FEISHU_ADAPTER=Object.freeze({...make('feishu','飞书招聘',[],{}),verification:'indexed-projects'});
+const feishuTenant=host=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.jobs\.feishu\.cn$/.test(host);
 export function resolveAdapter(value){
   let url;try{url=new URL(value);}catch{return GENERIC_ADAPTER;}
   if(url.protocol!=='https:'||url.port||url.username||url.password)return GENERIC_ADAPTER;
-  return adapters.find(a=>a.hosts.includes(url.hostname))||GENERIC_ADAPTER;
+  return adapters.find(a=>a.hosts.includes(url.hostname))||(feishuTenant(url.hostname)?FEISHU_ADAPTER:GENERIC_ADAPTER);
 }
 export function adapterStatus(adapter){
+  if(adapter?.id==='feishu')return '专用项目编号匹配 · 真实页面待复验';
   return adapter?.verification==='entry-only'?'已识别官方入口 · 预设规则 · 真实表单待验收':'通用识别规则';
 }
 
-export function adapterById(id){return adapters.find(a=>a.id===id)||GENERIC_ADAPTER;}
+export function adapterById(id){return id==='feishu'?FEISHU_ADAPTER:adapters.find(a=>a.id===id)||GENERIC_ADAPTER;}

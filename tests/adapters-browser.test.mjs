@@ -29,6 +29,21 @@ test('A6 isolated synthetic platform fixtures, not real website DOM',{timeout:60
         await page.unroute(url);
       }
     });
+    await t.test('RC5 Feishu project IDs from real observed structure, two synthetic rows, safe fill and no submit',async()=>{
+      const url='https://dptechnology.jobs.feishu.cn/index/resume/fixture/apply';
+      const makeRow=i=>'<div><label>项目名称 *<input id="project['+i+'].name"></label><label>项目角色<input id="project['+i+'].role"></label><label>项目链接<input id="project['+i+'].link"></label><label>描述<textarea id="project['+i+'].desc"></textarea></label></div>';
+      await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<form>'+makeRow(0)+makeRow(1)+'<button>提交简历</button></form>'}));await page.goto(url);
+      await page.evaluate(()=>{window.submits=0;document.querySelector('form').addEventListener('submit',e=>{e.preventDefault();window.submits++;});});
+      const p=mockProfile();p.projects.push({...newEntry('projects','p0'),name:'虚构项目甲',role:'开发',url:'https://example.test/a',description:'甲描述'},{...newEntry('projects','p1'),name:'虚构项目乙',role:'设计',url:'https://example.test/b',description:'乙描述'});
+      const scan=await page.evaluate(scanPage),adapter=resolveAdapter(url),rows=matchFields(scan.fields,p,adapter);
+      assert.equal(adapter.id,'feishu');assert.equal(rows.length,8);assert.ok(rows.every(r=>r.status==='ready'));
+      assert.deepEqual(rows.map(r=>r.value),['虚构项目甲','开发','https://example.test/a','甲描述','虚构项目乙','设计','https://example.test/b','乙描述']);
+      await page.locator('[id="project[1].desc"]').evaluate(el=>el.id='project[2].desc');
+      const result=await page.evaluate(scanPage,{action:'fill',token:scan.token,choices:rows.map(r=>({scanId:r.field.scanId,value:r.value}))});
+      assert.equal(result.results.filter(x=>x.status==='filled').length,7);assert.equal(result.results.at(-1).status,'skipped');
+      assert.equal(await page.locator('[id="project[0].desc"]').inputValue(),'甲描述');assert.equal(await page.locator('[id="project[2].desc"]').inputValue(),'');
+      assert.equal(await page.evaluate(()=>window.submits),0);await page.unroute(url);
+    });
     await t.test('A8-R2 real observed metadata shape on exact ByteDance host; no form values exposed',async()=>{
       const url='https://jobs.bytedance.com/autoapply-metadata-fixture';
       const markup='<form><div><div>姓名*</div><div><label class="ud__input-input-wrap"><div><div><div><input class="ud__native-input" options="" data-form-field-id="name" data-form-field-name="name" data-form-field-i18n-name="姓名" bordered="normal" value=""></div></div></div></label></div></div><div><input data-form-field-i18n-name="手机号码" value="已填入的虚构值"></div><div><input data-form-field-i18n-name="个人证件" data-form-field-id="identityNumber"></div><div><input data-form-field-i18n-name="未知私有标识" data-form-field-id="private-fixture-id"></div><div><input aria-label="邮箱" data-form-field-i18n-name="姓名"></div></form>';
