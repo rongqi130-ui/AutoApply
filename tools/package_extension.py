@@ -28,7 +28,7 @@ FILES = [
   "scanner.mjs"
 ]
 VERSION = "0.1.0"
-VERSION_NAME = "0.1.0-rc.4"
+VERSION_NAME = "0.1.0-rc.5"
 NAME = f"AutoApply-{VERSION_NAME}.zip"
 
 def collect(source):

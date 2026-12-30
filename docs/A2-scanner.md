@@ -18,3 +18,8 @@
 - 浏览器真实 DOM 样例：字段标签及类型、状态、隐私排除、动态扫描、结果上限与无提交。
 - A1 资料编辑回归。
 - 真实招聘官网的 activeTab 点击注入与显示验证待本机安装后执行。
+
+## 后续状态 · RC5
+- 上文「暂不遍历 iframe、Shadow DOM」是 A2 历史范围：A5 已支持可访问的同源 iframe 与开放 Shadow DOM，复杂控件仍保守处理。详见 [A5](A5-dynamic.md)。
+- RC5 未改变扫描器代码、权限及返回值隐私边界。扫描器既有 `domId`、label、ariaLabel、name、group、hasValue 及 frameDepth/shadowDepth 描述供飞书匹配引擎使用；明确项目编号的专用匹配发生在 matcher，不在扫描时写入，也不额外读取控件真实值。
+- 在真实深势科技招聘页的可访问性结构中观察到 `project[0].name/role/link/desc`；日期范围未取证，不宣称能够扫描或填写所有自定义日期。详见 [飞书模式](feishu-mode.md)。

@@ -8,3 +8,8 @@
 - 所有网站兼容性及 Windows Chrome/Edge 扩展真实按钮冒烟验证仍待 A6 与本机验收。
 
 测试：Node 组级定位与歧义保护，Chromium 真实同源 iframe、开放 shadow root、动态组、替换/移除保护、附件识别/定位及此前全部回归。
+
+## RC5 重复经历扩展
+- 上文「仅在 fieldset legend 编号」是 A5 的原始规则；RC5 在飞书招聘模式额外支持实际观察到的 `project[n].name/role/link/desc`，明确机器编号而非按所有输入框的顺序猜测。
+- 网页 `project[0]` 对应资料库第 1 条，用户必须核对顺序；要求有未填写、可用的名称锚点。重复、歧义、越界及已填写名称保守拒绝。专用规则不扩展到 iframe/Shadow DOM 中的项目组，不自动新增项目条目。
+- 日期范围、复杂下拉、富文本组件仍需另做现场取证及独立回归；见 [#21](https://github.com/rongqi130-ui/AutoApply/issues/21) 与 [飞书模式](feishu-mode.md)。
