@@ -1,4 +1,4 @@
-# A8 · v0.1.0-rc.4 交付与验收
+# A8 · 测试版交付与验收（RC4 / RC5）
 
 ## 测试版交付
 - A7 基线：89d9f9be1168e1366d84bb5f06a3f374e52d989a（88 项历史自动回归通过）。
@@ -8,7 +8,7 @@
 - 该白名单防止意外附带额外文件，不等同于内容级秘密扫描或全面安全审计。
 - CI 在 Ubuntu/Windows 运行打包测试，并在 Ubuntu Chromium 中对解压的候选代码执行浏览器回归；通过后上传 ZIP 及 SHA-256 校验值。
 
-## Windows 安装
+## RC4 Windows 安装（历史主分支基线）
 1. 从通过的 A8 Actions 运行中下载候选 artifact，解压外层 ZIP，然后解压内部 AutoApply-0.1.0-rc.4.zip。
 2. 可在 PowerShell 用 `Get-FileHash .\AutoApply-0.1.0-rc.4.zip -Algorithm SHA256` 核对 SHA256SUMS.txt。
 3. Chrome: chrome://extensions/；Edge: edge://extensions/；开启开发者模式，加载已解压扩展，选择 manifest.json 所在文件夹。
@@ -46,3 +46,11 @@ RC3 已在真实字节跳动简历页面由用户验证姓名写入与回读成�
 - 保留 RC4 已验证的扩展代码与版本号；[候选 CI 5/5](https://github.com/rongqi130-ui/AutoApply/actions/runs/52530910182) 通过。
 - Issue #20 保持开放，后续优先处理项目经历、日期、自定义组件、未识别字段及其他招聘平台；A8 完整稳定版验收暂不关闭。
 - main 的 push 触发构建与回归，通过后提供测试版 ZIP；仓库可从 main 直接获取 extension 源码。无浏览器商店发布、无自动提交。
+
+## RC5 候选交付（2026-12-30）
+- 主分支仍为已经用户批准的 RC4；RC5 `feature/rc5-feishu-mode` / [PR #22](https://github.com/rongqi130-ui/AutoApply/pull/22)，代码提交 `550082a6d645df062c9ca959eff9414ae6277514`。
+- [自动化 CI](https://github.com/rongqi130-ui/AutoApply/actions/runs/52743077339) 5/5 jobs 成功：Node 68/68、Chromium 30/30、Ubuntu 打包 6/6、Windows 打包 6/6，共 110 次测试执行通过（104 个不同测试，6 项打包测试跨平台重复）。
+- [RC5 安装包](https://github.com/rongqi130-ui/AutoApply/actions/runs/52743077339/artifacts/18237364406)（30 天保留），19 个白名单文件。Windows/Linux/Chromium 打包及最终 artifact 的内部 ZIP SHA256 一致：`ca3813bffc8fa67189b920d885ba05d8d7fb341a6f55d0f0efebe98d78b2a671`。
+- 更新前导出资料及投递记录，解压外层 artifact，再解压 `AutoApply-0.1.0-rc.5.zip`；替换原扩展目录文件、点击重新加载，不要先卸载。核对弹窗版本 `0.1.0-rc.5`。校验命令 `Get-FileHash .\AutoApply-0.1.0-rc.5.zip -Algorithm SHA256`。
+- 真实验收步骤：打开深势科技/其他飞书官方招聘入口，点击扫描并匹配，确认飞书专用模式及项目名称、角色、链接、描述的正确序号；核对项目顺序及拟填写内容后，用户主动选择填写；再次核验网页。没有自动新增项目、无自动提交，不要在真实站点提交任何测试资料。
+- 日期范围、其他租户、多项目真实录入仍待复验，#21 保持开放；RC5 自动化通过不等于全面兼容，不提前合并 main。
